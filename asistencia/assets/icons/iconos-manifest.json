@@ -1,0 +1,247 @@
+[
+  {
+    "original": "Ícono 3D de engranaje y herramientas-2.png",
+    "nuevo": "configuracion.png",
+    "ruta": "assets/icons/configuracion.png",
+    "modulo": "Configuración",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Ícono de Entrada Verde-6.png",
+    "nuevo": "iniciar-sesion.png",
+    "ruta": "assets/icons/iniciar-sesion.png",
+    "modulo": "Check-in",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Ícono de reloj con flecha de entrada-4.png",
+    "nuevo": "hora-entrada.png",
+    "ruta": "assets/icons/hora-entrada.png",
+    "modulo": "Check-in",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Icono verde de corrección y edición-1.png",
+    "nuevo": "correcciones.png",
+    "ruta": "assets/icons/correcciones.png",
+    "modulo": "Correcciones",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_01 p.m-1.png",
+    "nuevo": "credencial-empleado.png",
+    "ruta": "assets/icons/credencial-empleado.png",
+    "modulo": "Empleados",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_02 p.m-2.png",
+    "nuevo": "acceso-pin.png",
+    "ruta": "assets/icons/acceso-pin.png",
+    "modulo": "Recursos",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_02 p.m-3.png",
+    "nuevo": "reconocimiento-facial.png",
+    "ruta": "assets/icons/reconocimiento-facial.png",
+    "modulo": "Recursos",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_03 p.m-4.png",
+    "nuevo": "finalizar-descanso.png",
+    "ruta": "assets/icons/finalizar-descanso.png",
+    "modulo": "Check-in",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_03 p.m-5.png",
+    "nuevo": "registro-exitoso.png",
+    "ruta": "assets/icons/registro-exitoso.png",
+    "modulo": "Check-in",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_04 p.m-6.png",
+    "nuevo": "error-registro.png",
+    "ruta": "assets/icons/error-registro.png",
+    "modulo": "Mensajes",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_04 p.m-7.png",
+    "nuevo": "sin-conexion.png",
+    "ruta": "assets/icons/sin-conexion.png",
+    "modulo": "Conexión",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_05 p.m-8.png",
+    "nuevo": "historial.png",
+    "ruta": "assets/icons/historial.png",
+    "modulo": "Check-in",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_05 p.m-9.png",
+    "nuevo": "dashboard.png",
+    "ruta": "assets/icons/dashboard.png",
+    "modulo": "Inicio",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_06 p.m-10.png",
+    "nuevo": "turnos-horarios.png",
+    "ruta": "assets/icons/turnos-horarios.png",
+    "modulo": "Turnos",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_40 p.m-1.png",
+    "nuevo": "empleados-activos.png",
+    "ruta": "assets/icons/empleados-activos.png",
+    "modulo": "Inicio",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_40 p.m-2.png",
+    "nuevo": "asistencia-completa.png",
+    "ruta": "assets/icons/asistencia-completa.png",
+    "modulo": "Inicio",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_41 p.m-3.png",
+    "nuevo": "retardos.png",
+    "ruta": "assets/icons/retardos.png",
+    "modulo": "Inicio",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_42 p.m-4.png",
+    "nuevo": "horas-registradas.png",
+    "ruta": "assets/icons/horas-registradas.png",
+    "modulo": "Reportes",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_43 p.m-5.png",
+    "nuevo": "incidencias.png",
+    "ruta": "assets/icons/incidencias.png",
+    "modulo": "Incidencias",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_44 p.m-6.png",
+    "nuevo": "empleados-en-turno.png",
+    "ruta": "assets/icons/empleados-en-turno.png",
+    "modulo": "Inicio",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_45 p.m-7.png",
+    "nuevo": "horas-extra.png",
+    "ruta": "assets/icons/horas-extra.png",
+    "modulo": "Inicio",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Imagen de ChatGPT 30 nov 2026, 10_31_46 p.m-8.png",
+    "nuevo": "faltas.png",
+    "ruta": "assets/icons/faltas.png",
+    "modulo": "Inicio",
+    "estado": "original conservado"
+  },
+  {
+    "original": "logoloading.gif",
+    "nuevo": "logoloading.gif",
+    "ruta": "assets/logos/logoloading.gif",
+    "modulo": "Carga global",
+    "estado": "original conservado"
+  },
+  {
+    "original": "logotuled.png",
+    "nuevo": "logotuled.png",
+    "ruta": "assets/logos/logotuled.png",
+    "modulo": "Identidad",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Luna creciente con símbolos de descanso-3.png",
+    "nuevo": "descanso.png",
+    "ruta": "assets/icons/descanso.png",
+    "modulo": "Check-in",
+    "estado": "original conservado"
+  },
+  {
+    "original": "Reloj verde de salida-5.png",
+    "nuevo": "hora-salida.png",
+    "ruta": "assets/icons/hora-salida.png",
+    "modulo": "Check-in",
+    "estado": "original conservado"
+  },
+  {
+    "original": null,
+    "nuevo": "cerrar-sesion.png",
+    "ruta": "assets/icons/cerrar-sesion.png",
+    "modulo": "Sesión",
+    "estado": "Falta PNG; respaldo Lucide"
+  },
+  {
+    "original": null,
+    "nuevo": "agregar-empleado.png",
+    "ruta": "assets/icons/agregar-empleado.png",
+    "modulo": "Empleados",
+    "estado": "Falta PNG; respaldo Lucide"
+  },
+  {
+    "original": null,
+    "nuevo": "exportar-excel.png",
+    "ruta": "assets/icons/exportar-excel.png",
+    "modulo": "Reportes",
+    "estado": "Falta PNG; respaldo Lucide"
+  },
+  {
+    "original": null,
+    "nuevo": "notificaciones.png",
+    "ruta": "assets/icons/notificaciones.png",
+    "modulo": "Notificaciones",
+    "estado": "Falta PNG; respaldo Lucide"
+  },
+  {
+    "original": null,
+    "nuevo": "permisos-vacaciones.png",
+    "ruta": "assets/icons/permisos-vacaciones.png",
+    "modulo": "Permisos",
+    "estado": "Falta PNG; respaldo Lucide"
+  },
+  {
+    "original": null,
+    "nuevo": "seguridad.png",
+    "ruta": "assets/icons/seguridad.png",
+    "modulo": "Seguridad",
+    "estado": "Falta PNG; respaldo Lucide"
+  },
+  {
+    "original": null,
+    "nuevo": "departamentos.png",
+    "ruta": "assets/icons/departamentos.png",
+    "modulo": "Departamentos",
+    "estado": "Falta PNG; respaldo Lucide"
+  },
+  {
+    "original": null,
+    "nuevo": "historial-movimientos.png",
+    "ruta": "assets/icons/historial-movimientos.png",
+    "modulo": "Asistencias",
+    "estado": "Falta PNG; respaldo Lucide"
+  },
+  {
+    "original": null,
+    "nuevo": "base-datos.png",
+    "ruta": "assets/icons/base-datos.png",
+    "modulo": "Configuración",
+    "estado": "Falta PNG; respaldo Lucide"
+  }
+]

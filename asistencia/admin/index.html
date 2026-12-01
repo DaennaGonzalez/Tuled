@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel administrativo | Tuled Asistencia</title>
+<link rel="icon" type="image/png" href="/asistencia/assets/icons/hora-entrada.png">
+<link rel="stylesheet" href="/asistencia/assets/css/style.css">
+<script defer src="/asistencia/assets/vendor/excel.js"></script></head><body class="admin" data-config="{&quot;base&quot;:&quot;/asistencia&quot;,&quot;portal&quot;:&quot;admin&quot;,&quot;user&quot;:null,&quot;csrf&quot;:&quot;demo&quot;,&quot;settings&quot;:{&quot;zona&quot;:&quot;America/Monterrey&quot;,&quot;empresa&quot;:&quot;Tuled&quot;,&quot;periodo&quot;:&quot;semana&quot;,&quot;compartida&quot;:&quot;1&quot;,&quot;inactividad&quot;:&quot;60&quot;,&quot;confirmacion&quot;:&quot;4&quot;,&quot;modo&quot;:&quot;demo&quot;}}">
+<div id="loading" class="loading" popover="manual" aria-hidden="true"><div class="loading-content" role="status" aria-live="polite"><img src="/asistencia/assets/logos/logoloading.gif" alt="Tuled"><span id="loading-label">Cargando información…</span></div></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<dialog id="dialog"><div id="dialog-body"></div></dialog>
+<div id="admin-login" class="admin-auth" hidden>
+    <div class="auth-art"><a href="../"><span class="brand"><span class="brand-logo"><img src="/asistencia/assets/logos/logotuled.png" alt="Tuled"></span><span><strong>Tuled Asistencia</strong><small>Control de jornada</small></span></span></a><div><span class="kicker">PANEL ADMINISTRATIVO</span><h1>Tu equipo,<br>al día<span>.</span></h1><p>Asistencias, horarios y jornadas en un solo lugar.</p></div><img class="auth-illustration" src="/asistencia/assets/icons/dashboard.png" alt="" aria-hidden="true"></div>
+    <main class="auth-form"><div class="section-icon"><img class="icon" src="/asistencia/assets/icons/iniciar-sesion.png" alt="" aria-hidden="true"></div><h2>Acceso administrativo</h2><p>Ingresa con tu cuenta de administrador.</p><form id="login-form"><label>Usuario<input name="usuario" required autocomplete="username" maxlength="80"></label><label>Contraseña<span class="password-field"><input type="password" name="clave" required autocomplete="current-password" maxlength="255"><button type="button" data-toggle-password>Mostrar</button></span></label><p class="form-error" role="alert" hidden></p><button type="submit" class="btn primary wide">Ingresar al panel</button></form><a class="subtle-link" href="../">Volver a portales</a></main>
+</div>
+<div class="admin-shell" id="admin-shell" hidden>
+    <aside id="sidebar" class="sidebar"><a href="../" class="sidebar-brand"><span class="brand"><span class="brand-logo"><img src="/asistencia/assets/logos/logotuled.png" alt="Tuled"></span><span><strong>Tuled Asistencia</strong><small>Control de jornada</small></span></span></a><nav id="nav" aria-label="Módulos"></nav><button class="side-exit" id="logout" type="button">Cerrar sesión</button></aside>
+    <div class="admin-body">
+        <header class="topbar"><div class="header-section"><button type="button" class="btn menu-toggle" id="menu-toggle" aria-controls="sidebar" aria-expanded="false">Menú</button><span class="workspace-label">ESPACIO ADMINISTRATIVO</span></div><div class="top-actions"><span class="connection"><i></i><span data-connection>Comprobando conexión</span></span><button class="profile profile-button" id="profile-button" type="button" aria-label="Cambiar mi contraseña" title="Cambiar mi contraseña"><span class="avatar" id="avatar">AT</span><div><strong id="profile-name"></strong><small>Administrador</small></div></button></div></header>
+        <main class="admin-main"><header class="page-head"><div><div class="date-line" data-date></div><h1 id="module-title"></h1><p id="module-description"></p></div><span class="demo-badge" id="demo-badge" hidden>Demo · Datos en este navegador</span></header><div id="filters"></div><div id="module"></div></main>
+    </div>
+</div>
+<noscript>Activa JavaScript para usar Tuled Asistencia.</noscript>
+<script defer src="/asistencia/assets/vendor/chart.umd.js"></script><script defer src="/asistencia/assets/js/public.js"></script><script defer src="/asistencia/assets/js/admin.js"></script></body></html>
