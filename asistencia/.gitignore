@@ -1,0 +1,5 @@
+/storage/*
+!/storage/.htaccess
+*.log
+.env
+.env.*
