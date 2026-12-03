@@ -292,3 +292,9 @@ body:has(.loading.visible) dialog[open]::backdrop{background:#f3fff419}
 .date-line::first-letter,.terminal-clock time::first-letter{text-transform:uppercase}
 
 .profile-button{background:transparent;border:0;border-left:1px solid var(--line);border-radius:6px;padding:4px 6px 4px 10px;text-align:left;color:inherit}.profile-button:hover{background:var(--pastel)}
+
+/* La marca permanece centrada mientras el mensaje aparece debajo. */
+.loading.visible{background:linear-gradient(145deg,rgba(255,255,255,.65),rgba(217,244,228,.64));backdrop-filter:blur(6px)}
+.loading-content{position:absolute;inset:0;display:block;background:transparent;pointer-events:none}
+.loading-content img{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:156px;height:110px;object-fit:contain;background:transparent;border:0;box-shadow:none}
+#loading-label{position:absolute;top:calc(50% + 62px);left:8%;right:8%;text-align:center}
