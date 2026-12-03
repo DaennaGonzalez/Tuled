@@ -75,9 +75,10 @@ const todayDemo=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Monterrey
 const iso=()=>new Date().toISOString().slice(0,19).replace('T',' ');
 C.user=JSON.parse(sessionStorage.getItem('tuled-'+C.portal)||'null');
 api=async function(action,{params={},data={},quiet=false,file=false,label='Cargando…'}={}){
- if(!quiet)LoadingOverlay.start(label);
+ const showLoading=!quiet&&(['marcar','exportar'].includes(action)||(action==='reporte'&&label==='Consultando expediente…'));
+ if(showLoading)LoadingOverlay.start(label);
  try{
- if(!quiet)await new Promise(resolve=>setTimeout(resolve,3150));
+ if(showLoading)await new Promise(resolve=>setTimeout(resolve,3150));
  sample??=await fetch(C.base+'/demo.json').then(r=>r.json());
  const cat=sample.catalog, people=cat.empleados, now=todayDemo(), log=JSON.parse(localStorage.getItem(key)||'[]');
  const actor=C.user, employee=people.find(u=>u.id===actor?.id);
@@ -129,7 +130,7 @@ api=async function(action,{params={},data={},quiet=false,file=false,label='Carga
  const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,'Reporte');return new Blob([params.formato==='xlsx'?XLSX.write(book,{bookType:'xlsx',type:'array'}):'\uFEFF'+XLSX.utils.sheet_to_csv(sheet)]);
  }
  throw new Error('Esta operación administrativa está disponible en la instalación PHP.');
- }finally{if(!quiet)LoadingOverlay.end();}
+ }finally{if(showLoading)LoadingOverlay.end();}
 };
 
 syncClock().then(tick);tick();setInterval(tick,1000);setInterval(syncClock,30000);addEventListener('online',syncClock);addEventListener('offline',()=>connection(false));
