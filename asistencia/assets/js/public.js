@@ -77,7 +77,7 @@ C.user=JSON.parse(sessionStorage.getItem('tuled-'+C.portal)||'null');
 api=async function(action,{params={},data={},quiet=false,file=false,label='Cargando…'}={}){
  if(!quiet)LoadingOverlay.start(label);
  try{
- if(!quiet)await new Promise(resolve=>setTimeout(resolve,action==='exportar'?1600:1100));
+ if(!quiet)await new Promise(resolve=>setTimeout(resolve,3150));
  sample??=await fetch(C.base+'/demo.json').then(r=>r.json());
  const cat=sample.catalog, people=cat.empleados, now=todayDemo(), log=JSON.parse(localStorage.getItem(key)||'[]');
  const actor=C.user, employee=people.find(u=>u.id===actor?.id);
