@@ -55,7 +55,7 @@
     const missing = [...checklist.querySelectorAll('input:not(:checked)')].map(input => `Pendiente: ${input.value}`);
     const message = ['Hola Tuled, quiero solicitar una cotización de pintura electrostática.', '', 'Datos que tengo:', ...(selected.length ? selected : ['Aún estoy reuniendo la información.']), '', ...missing].join('\n');
     const link = checklist.querySelector('[data-checklist-wa]');
-    link.href = `https://wa.me/5218112303901?text=${encodeURIComponent(message)}`;
+    link.href = `https://wa.me/528180935235?text=${encodeURIComponent(message)}`;
     link.hidden = false;
     link.textContent = 'Enviar mi lista por WhatsApp';
     link.focus();

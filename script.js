@@ -284,7 +284,7 @@
     total.className = 'order-summary-total';
     total.innerHTML = `<span>Total · ${kilos} kg</span><strong>${money(price)}</strong>`;
     orderSummary.append(total);
-    sendOrderLink.href = `https://wa.me/5218112303901?text=${encodeURIComponent(buildOrderMessage())}`;
+    sendOrderLink.href = `https://wa.me/528180935235?text=${encodeURIComponent(buildOrderMessage())}`;
   };
 
   const renderShopCart = () => {
@@ -418,12 +418,12 @@
       const clean = String(value).trim();
       if (clean) lines.push(`${labels[key] || key}: ${clean}`);
     }
-    open(`https://wa.me/5218112303901?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener,noreferrer');
+    open(`https://wa.me/528180935235?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener,noreferrer');
   });
 
   document.querySelectorAll('[data-piece-quote]').forEach(link => {
     const name = link.dataset.pieceQuote;
-    link.href = `https://wa.me/5218112303901?text=${encodeURIComponent(`Hola, quiero cotizar pintura electrostática para: ${name}.`)}`;
+    link.href = `https://wa.me/528180935235?text=${encodeURIComponent(`Hola, quiero cotizar pintura electrostática para: ${name}.`)}`;
   });
 
   // Estela ligera de humo blanco para dispositivos con cursor preciso.
