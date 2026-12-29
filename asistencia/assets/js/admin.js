@@ -447,7 +447,7 @@ function editIssue(id){
       (data,form,modal)=>saveEditor('guardar-incidencia',{id,...data},modal));
 }
 function movementsTable(rows){
-    return table(['Movimiento','Hora local','Origen','Estado'],rows.map(m=>[types[m.tipo]??m.tipo,dateLabel(localInput(m.hora))+' '+clockText(m.hora,true),m.origen,badge(m.invalidado?'sin_entrada':'trabajando',m.invalidado?'Invalidado':'Vigente')]),{raw:[3]});
+    return table(['Movimiento','Hora local','Estado'],rows.map(m=>[types[m.tipo]??m.tipo,dateLabel(localInput(m.hora))+' '+clockText(m.hora,true),badge(m.invalidado?'sin_entrada':'trabajando',m.invalidado?'Invalidado':'Vigente')]),{raw:[2]});
 }
 async function seeDetail(id){
     const data=await api('detalle',{params:{id},label:'Consultando movimientos…'});
