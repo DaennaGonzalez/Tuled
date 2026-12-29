@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Check In | TULED Control de Asistencia</title>
+<meta name="robots" content="noindex">
 <link rel="icon" type="image/png" href="/asistencia/assets/icons/hora-entrada.png">
 <link rel="stylesheet" href="/asistencia/assets/css/style.css">
 <link rel="stylesheet" href="/asistencia/assets/css/checkin.css">
@@ -27,14 +28,6 @@
 <template id="terminal-login">
     <div class="section-icon"><img class="icon" src="/asistencia/assets/icons/iniciar-sesion.png" alt=""></div>
     <h2>Inicia sesión</h2>
-    <form id="autorizar-terminal" hidden>
-        <p>Un administrador debe habilitar esta terminal para consultar el padrón de Portales.</p>
-        <label>Correo de administración<input name="email" type="email" autocomplete="username" value="admin.asistencia@tuled.com.mx" required></label>
-        <label>Contraseña de administración<input name="password" type="password" autocomplete="current-password" required></label>
-        <p class="form-error" role="alert" hidden></p>
-        <button class="btn primary wide" type="submit">Habilitar búsqueda</button>
-        <button class="btn ghost wide" type="button" data-terminal="inicio">Volver</button>
-    </form>
     <form id="login-form">
         <label>Busca tu nombre
             <input id="buscar-empleado" type="search" autocomplete="off" maxlength="100" placeholder="Escribe al menos dos letras" aria-controls="opciones-empleado">
@@ -51,8 +44,7 @@
         <p class="form-error" role="alert" hidden></p>
         <button class="btn primary wide" type="submit" disabled>Ingresar</button>
         <button class="btn ghost wide" type="button" data-terminal="inicio">Volver</button>
-        <button class="btn ghost wide" type="button" data-terminal="bloquear">Bloquear terminal</button>
     </form>
 </template>
-<script defer src="/asistencia/assets/js/diciembre.js"></script><script defer src="/asistencia/assets/js/public.js"></script><script defer src="/asistencia/assets/js/portales-auth.js"></script><script defer src="/asistencia/assets/js/checkin.js"></script>
+<script defer src="/asistencia/assets/js/diciembre.js"></script><script defer src="/asistencia/assets/js/public.js?v=pin1"></script><script defer src="/asistencia/assets/js/checkin-portales.js"></script><script defer src="/asistencia/assets/js/checkin.js?v=pin1"></script>
 <script defer src="/asistencia/assets/js/checkin-video.js"></script></body></html>

@@ -32,20 +32,17 @@
     const normalize = value => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
     function showRows() {
         const filter = normalize(search.value.trim());
-        const visible = employees.filter(person => normalize(person.nombre + ' ' + (person.numero ?? '')).includes(filter));
+        const visible = employees.filter(person => normalize(person.nombre).includes(filter));
         byId('directorio-total').textContent = filter ? visible.length + ' de ' + employees.length + ' empleados' : employees.length + ' empleados';
         const fragment = document.createDocumentFragment();
         for (const person of visible) {
             const tr = document.createElement('tr');
-            for (const value of [person.nombre, person.numero ?? 'Por asignar', person.departamento ?? 'Por asignar', person.turno ?? 'Por asignar', person.activo ? 'Activo' : 'Pendiente de activación']) {
-                tr.insertCell().textContent = value;
-            }
+            tr.insertCell().textContent = person.nombre;
             fragment.append(tr);
         }
         if (!visible.length) {
             const row = document.createElement('tr');
             const cell = row.insertCell();
-            cell.colSpan = 5;
             cell.textContent = 'No se encontraron empleados.';
             fragment.append(row);
         }

@@ -16,7 +16,7 @@ const dateOptions={year:'numeric',month:'long',day:'numeric',weekday:'long'};
 const clockText=(v,seconds=false)=>v?new Intl.DateTimeFormat('es-MX',{timeZone:C.settings.zona,hour:'2-digit',minute:'2-digit',...(seconds?{second:'2-digit'}:{}),hourCycle:'h23'}).format(new Date(v.includes('T')?v:v.replace(' ','T')+'Z')):'—';
 const localInput=v=>{
     if(!v)return '';
-    const parts=new Intl.DateTimeFormat('sv-SE',{timeZone:C.settings.zona,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(v.replace(' ','T')+'Z'));
+    const parts=new Intl.DateTimeFormat('sv-SE',{timeZone:C.settings.zona,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(v.includes('T')?v:v.replace(' ','T')+'Z'));
     const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute;
 };
 const LoadingOverlay={
@@ -156,11 +156,14 @@ api=async function(action,{params={},data={},quiet=false,file=false,label='Carga
  const moves=records.filter(m=>!m.invalidado),last=moves.at(-1)?.tipo;
  const permit=permitFor(u.id,date);
  const allowed=permit||last==='salida'?[]:last==='descanso_inicio'?['descanso_fin']:last?['descanso_inicio','salida']:['entrada'];
- const entry=moves[0]?.hora,exit=last==='salida'?moves.at(-1).hora:null,breaks=[];
- for(const m of moves){if(m.tipo==='descanso_inicio')breaks.push({inicio:m.hora,fin:null});if(m.tipo==='descanso_fin')breaks.at(-1).fin=m.hora;}
+ const entry=moves.find(m=>m.tipo==='entrada')?.hora,exit=last==='salida'?moves.at(-1).hora:null,breaks=[];
+ for(const m of moves){
+     if(m.tipo==='descanso_inicio')breaks.push({inicio:m.hora,fin:null});
+     if(m.tipo==='descanso_fin'&&breaks.at(-1)?.fin===null)breaks.at(-1).fin=m.hora;
+ }
  const ts=v=>v?Date.parse(v.replace(' ','T')+'Z'):Date.now();
  const pause=breaks.reduce((s,b)=>s+(ts(b.fin)-ts(b.inicio))/1000,0);
- return {date,shift:cat.turnos.find(t=>t.id===u.turno),allowed,moves,status:{state:permit?.tipo??(last==='salida'?'finalizada':last==='descanso_inicio'?'en_descanso':last?'trabajando':'sin_entrada'),entry,exit,breaks,pause,net:entry?Math.max(0,(ts(exit)-ts(entry))/1000-pause):0}};
+ return {date,shift:cat.turnos.find(t=>t.id===u.turno),allowed,moves,status:{state:permit?.tipo??(last&&!entry?'incompleta':last==='salida'?'finalizada':last==='descanso_inicio'?'en_descanso':last?'trabajando':'sin_entrada'),entry,exit,breaks,pause,net:entry?Math.max(0,(ts(exit)-ts(entry))/1000-pause):0}};
  }
  const activeDate=u=>{const m=log.filter(x=>x.employee===u.id).at(-1);return m&&m.tipo!=='salida'&&Date.now()-Date.parse(m.hora.replace(' ','T')+'Z')<86400000?m.date:now;};
  if(action==='jornada')return jornada(employee,activeDate(employee));
@@ -193,7 +196,6 @@ api=async function(action,{params={},data={},quiet=false,file=false,label='Carga
          const move=after.find(m=>m.id===Number(data.movimiento)&&!m.invalidado);
          if(['ajustar','invalidar'].includes(data.operacion)&&!move)throw new Error('Selecciona un movimiento vigente.');
          if(data.operacion!=='invalidar'&&!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(data.hora??''))throw new Error('Revisa la fecha y hora del movimiento.');
-         if(data.operacion!=='invalidar'&&(data.hora.slice(0,10)<data.fecha||Date.parse(data.hora.slice(0,10))-Date.parse(data.fecha)>86400000))throw new Error('La hora debe pertenecer a la jornada seleccionada.');
          // Monterrey opera en UTC-06:00 para las jornadas de esta demo.
          const hour=data.hora?new Date(data.hora+':00-06:00').toISOString().slice(0,19).replace('T',' '):null;
          if(data.operacion==='agregar'&&Object.hasOwn(types,data.tipo))after.push({id:nextId(after),tipo:data.tipo,hora:hour,origen:'Corrección'});
@@ -201,12 +203,6 @@ api=async function(action,{params={},data={},quiet=false,file=false,label='Carga
          else if(data.operacion==='invalidar')move.invalidado=true;
          else throw new Error('Operación no disponible.');
          after.sort((a,b)=>a.hora.localeCompare(b.hora));
-         let previous=null;
-         const sequence={entrada:[null],descanso_inicio:['entrada','descanso_fin'],descanso_fin:['descanso_inicio'],salida:['entrada','descanso_fin']};
-         for(const item of after.filter(m=>!m.invalidado)){
-             if(!sequence[item.tipo]?.includes(previous))throw new Error('Revisa el orden de entrada, descanso y salida.');
-             previous=item.tipo;
-         }
      }
      changes.push({id:nextId(correctionLog),registro:id,empleado:user.id,nombre:user.nombre,jornada:data.fecha,
          administrador:actor.nombre,operacion:data.operacion,motivo:data.motivo,observaciones:data.observaciones,
@@ -291,7 +287,11 @@ function submit(form,fn){
         form.dataset.pending='1';const button=$('[type=submit]',form);if(button)button.disabled=true;
         formError(form,'');
         try{await fn(formData(form));}catch(e){formError(form,e.message);}
-        finally{delete form.dataset.pending;if(button)button.disabled=false;}
+        finally{
+            delete form.dataset.pending;
+            if(button)button.disabled=false;
+            form.dispatchEvent(new Event('submit-complete'));
+        }
     });
 }
 function login(form,onSuccess){

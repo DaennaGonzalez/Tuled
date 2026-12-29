@@ -8,7 +8,7 @@ const checkinLabels={
     salida:'Registrar salida'
 };
 const searchKey=value=>String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
-let directory=[];
+if(!decemberPreview)api=checadorPortales;
 const confirmation={entrada:'Entrada registrada correctamente',descanso_inicio:'Descanso iniciado',descanso_fin:'Descanso finalizado',salida:'Salida registrada correctamente'};
 function shared(){return C.settings.compartida==='1';}
 function sessionExpired(){
@@ -29,21 +29,8 @@ function showLogin(){
     view.className='terminal-card login-card';
     view.replaceChildren($('#terminal-login').content.cloneNode(true));
     const form=$('#login-form'), search=$('#buscar-empleado'), options=$('#opciones-empleado');
-    const authForm=$('#autorizar-terminal');
     const clue=$('#estado-busqueda'), pin=$('[name=clave]',form);
     const submitButton=$('[type=submit]',form);
-    function displayAccess(){
-        const ready=decemberPreview||portalesAuth.connected;
-        authForm.hidden=ready;
-        form.hidden=!ready;
-        (ready?search:authForm.elements.password).focus({preventScroll:true});
-    }
-    submit(authForm,async data=>{
-        try{
-            directory=await portalesAuth.signIn(data.email.trim(),data.password);
-            if(form.isConnected)displayAccess();
-        }finally{authForm.elements.password.value='';}
-    });
     const user=form.elements.usuario;
     let version=0;
     search.addEventListener('input',async()=>{
@@ -52,11 +39,11 @@ function showLogin(){
         user.value='';pin.value='';pin.disabled=true;submitButton.disabled=true;
         $('#campo-pin',form).hidden=true;options.hidden=true;options.replaceChildren();clue.textContent='';
         if(normalized.length<2)return;
-        const words=normalized.split(/\s+/);
+        await new Promise(resolve=>setTimeout(resolve,280));
+        if(request!==version||!form.isConnected)return;
         let matches;
         try{
-            matches=decemberPreview?await api('buscar-empleados',{params:{nombre:normalized},quiet:true}):
-                directory.filter(person=>words.every(word=>searchKey(person.nombre).includes(word))).slice(0,8);
+            matches=await api('buscar-empleados',{params:{nombre:normalized},label:'Buscando empleados…',quiet:decemberPreview});
         }catch(error){
             if(request===version&&form.isConnected)clue.textContent=error.message;
             return;
@@ -68,20 +55,27 @@ function showLogin(){
             button.type='button';button.className='btn ghost';button.textContent=person.nombre;
             button.onclick=()=>{
                 search.value=person.nombre;options.hidden=true;
-                if(decemberPreview){
-                    user.value=person.usuario;clue.textContent='';
-                    $('#campo-pin',form).hidden=false;pin.disabled=false;submitButton.disabled=false;pin.focus();
-                }else clue.textContent='El acceso con PIN todavía está pendiente de activación.';
+                user.value=person.usuario;clue.textContent='';
+                $('#campo-pin',form).hidden=false;pin.disabled=false;submitButton.disabled=false;pin.focus();
             };
             options.append(button);
         }
         options.hidden=!matches.length;
     });
-    if(decemberPreview){
-        $('[data-terminal=bloquear]',form).hidden=true;
-        login(form,loadShift);
-    }else form.addEventListener('submit',event=>event.preventDefault());
-    displayAccess();
+    submit(form,async data=>{
+        if(!data.usuario)throw new Error('Selecciona tu nombre.');
+        const result=await api('login',{data,label:'Iniciando sesión…'});
+        C.user=result.user;C.csrf=result.csrf;
+        pin.value='';
+        try{await loadShift();}
+        catch(error){
+            try{await api('logout',{data:{},quiet:true});}
+            finally{C.user=null;}
+            throw error;
+        }
+    });
+    form.addEventListener('submit-complete',()=>{submitButton.disabled=!user.value;});
+    search.focus({preventScroll:true});
 }
 async function loadShift(){
     current=await api('jornada',{label:'Consultando jornada…'});
@@ -91,8 +85,8 @@ function shift(){
     if(!C.user||!current){welcome();return;}
     view.className='terminal-card shift-card';
     const {status,allowed,shift:s,date}=current;
-    view.innerHTML='<div class="employee-head"><div class="employee-icon">'+img('credencial-empleado')+'</div><div><h1>'+esc(C.user.nombre)+'</h1><p>'+esc(C.user.numero)+' · '+esc(C.user.departamento)+'</p></div>'+badge(status.state)+'</div>'
-      +'<div class="shift-brief"><span><strong>Turno</strong> '+esc(s?s.entrada.slice(0,5)+' a '+s.salida.slice(0,5)+(s.salida<s.entrada?' · termina al día siguiente':''):'Sin turno asignado')+'</span><span><strong>Jornada</strong> '+esc(dateLabel(date))+'</span></div>'
+    view.innerHTML='<div class="employee-head"><div class="employee-icon">'+img('credencial-empleado')+'</div><div><h1>'+esc(C.user.nombre)+'</h1></div>'+badge(status.state)+'</div>'
+      +'<div class="shift-brief"><span><strong>Jornada</strong> '+esc(dateLabel(date))+'</span></div>'
       +'<dl class="shift-stats">'+[['Entrada',clockText(status.entry)],['Salida',clockText(status.exit)],['Descanso',dur(status.pause)],['Horas trabajadas',dur(status.net)]].map(([k,v],i)=>'<div><dt>'+k+'</dt><dd '+(i===2?'data-pause':i===3?'data-net':'')+'>'+v+'</dd></div>').join('')+'</dl>'
       +'<div class="punch-grid">'+Object.keys(checkinLabels).map(type=>{
           const past=current.moves.some(m=>m.tipo===type);
@@ -102,8 +96,9 @@ function shift(){
 }
 setInterval(()=>{
     if(!current||!$('[data-net]')||!['trabajando','en_descanso'].includes(current.status.state))return;
-    const t=Date.now()+clockDelta; const elapsed=Math.max(0,Math.floor((t-Date.parse(current.status.entry.replace(' ','T')+'Z'))/1000));
-    const pause=current.status.breaks.reduce((sum,b)=>sum+Math.max(0,Math.floor(((b.fin?Date.parse(b.fin.replace(' ','T')+'Z'):t)-Date.parse(b.inicio.replace(' ','T')+'Z'))/1000)),0);
+    const stamp=v=>Date.parse(v.includes('T')?v:v.replace(' ','T')+'Z');
+    const t=Date.now()+clockDelta; const elapsed=current.status.entry?Math.max(0,Math.floor((t-stamp(current.status.entry))/1000)):0;
+    const pause=current.status.breaks.reduce((sum,b)=>sum+Math.max(0,Math.floor(((b.fin?stamp(b.fin):t)-stamp(b.inicio))/1000)),0);
     $('[data-net]').textContent=dur(elapsed-(current.shift?.computable?0:pause));$('[data-pause]').textContent=dur(pause);
 },1000);
 async function mark(type,button){
@@ -150,11 +145,6 @@ view.addEventListener('click',e=>{
     switch(b.dataset.terminal){
       case 'login':if(sessionStorage.getItem(logoutKey))signOut(true);else if(!ending)showLogin();break;case 'inicio':welcome();break;case 'jornada':shift();resetIdle();break;
       case 'historial':showHistory();break;case 'salir':signOut();break;
-      case 'bloquear':
-        directory=[];
-        void portalesAuth.signOut().catch(()=>{});
-        showLogin();
-        break;
     }
 });
 ['pointerdown','keydown'].forEach(event=>view.addEventListener(event,()=>{if(C.user&&!returnTimer&&!marking)resetIdle();}));

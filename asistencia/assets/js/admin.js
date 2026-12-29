@@ -2,18 +2,19 @@
 
 const modules={
     inicio:['Resumen de asistencia','Consulta los movimientos y la jornada laboral de tu equipo.','dashboard'],
-    empleados:['Empleados','Administra el acceso, los turnos y el expediente de cada trabajador.','credencial-empleado'],
+    empleados:['Empleados','Consulta el directorio de TULED.','credencial-empleado'],
     asistencias:['Asistencias','Consulta las jornadas, sus movimientos y las horas registradas.','clipboard-list',true],
-    turnos:['Turnos y horarios','Define días laborables, descansos y tolerancias.','turnos-horarios'],
     incidencias:['Incidencias','Revisa retardos, faltas, salidas anticipadas y jornadas incompletas.','incidencias'],
     correcciones:['Correcciones','Ajusta movimientos y consulta el historial de cambios.','correcciones'],
     permisos:['Permisos y vacaciones','Registra ausencias justificadas, permisos y vacaciones.','calendar-days',true],
     reportes:['Reportes','Consulta, imprime o descarga las jornadas y los acumulados.','file-spreadsheet',true]
 };
-const labels={inicio:'Inicio',empleados:'Empleados',asistencias:'Asistencias',turnos:'Turnos y horarios',incidencias:'Incidencias',correcciones:'Correcciones',permisos:'Permisos y vacaciones',reportes:'Reportes'};
+const labels={inicio:'Inicio',empleados:'Empleados',asistencias:'Asistencias',incidencias:'Incidencias',correcciones:'Correcciones',permisos:'Permisos y vacaciones',reportes:'Reportes'};
 const filtered=new Set(['inicio','asistencias','incidencias','correcciones','reportes']);
 const defaultFilter=()=>({periodo:C.settings.periodo,desde:'',hasta:'',empleado:'',departamento:'',buscar:'',pagina:1,orden:'fecha',direccion:'desc',tipo:'asistencia'});
 let state=defaultFilter(),section='inicio',catalogs,revision=0,cleanup=[];
+let liveFilters={desde:'',hasta:'',persona:''};
+let liveExport=[];
 const surface=$('#module');
 const line=name=>lucide(name);
 function button(label,cls='ghost',attrs=''){return '<button class="btn '+cls+'" type="button" '+attrs+'>'+label+'</button>';}
@@ -21,7 +22,7 @@ const action=(text,name,id)=>button(esc(text),'small ghost','data-action="'+name
 function panel(title,subtitle,html,buttons=''){
     return '<section class="panel"><div class="panel-head"><div><h2>'+esc(title)+'</h2>'+(subtitle?'<p>'+esc(subtitle)+'</p>':'')+'</div>'+(buttons?'<div class="panel-actions">'+buttons+'</div>':'')+'</div>'+html+'</section>';
 }
-function personOptions(include='Todos los empleados'){return [[0,include],...catalogs.empleados.map(x=>[x.id,x.numero+' · '+x.nombre])];}
+function personOptions(include='Todos los empleados'){return [[0,include],...catalogs.empleados.map(x=>[x.id,x.numero?x.numero+' · '+x.nombre:x.nombre])];}
 function deptOptions(include='Todos los departamentos'){return [[0,include],...catalogs.departamentos.map(x=>[x.id,x.nombre])];}
 function opts(options,value=''){
     return options.map(([id,label])=>'<option value="'+esc(id)+'" '+(String(id)===String(value)?'selected':'')+'>'+esc(label)+'</option>').join('');
@@ -144,7 +145,9 @@ async function render(){
     const key=section,token=++revision;
     cleanup.forEach(x=>x.destroy());cleanup=[];setNav();
     if(portalesAuth.connected)$('#filters').replaceChildren();else drawFilters();
-    $('#module-title').textContent=modules[key][0];$('#module-description').textContent=modules[key][1];
+    $('#module-title').textContent=modules[key][0];
+    $('#module-description').textContent=portalesAuth.connected&&key==='incidencias'
+        ? 'Revisa las jornadas con marcajes incompletos.' : modules[key][1];
     const params=pickFilters(key);
     surface.innerHTML='<div class="module-pending">Cargando información…</div>';
     try{
@@ -154,12 +157,11 @@ async function render(){
                 if(token!==revision||!portalesAuth.connected)return;
                 catalogs.empleados=rows;
                 surface.innerHTML=panel('Directorio de empleados',rows.length+' empleados de Portales',
-                    table(['Empleado','Número','Área','Turno','Acceso'],rows.map(u=>[
-                        u.nombre,u.numero??'Por asignar',u.departamento??'Por asignar',u.turno??'Por asignar',u.activo?'Activo':'Pendiente de activación'
-                    ])));
-            }else{
-                surface.innerHTML=panel(modules[key][0],'',empty('Este módulo está pendiente de conexión con Portales.'));
-            }
+                    table(['Empleado'],rows.map(u=>[u.nombre])));
+            }else if(key==='correcciones'){
+                surface.innerHTML=panel('Correcciones de jornada','Selecciona un empleado y una fecha para consultar los marcajes y la bitácora.',
+                    '',button('Consultar o corregir jornada','primary','data-action="correction"'));
+            }else await renderLiveAttendance(key,token);
             return;
         }
         let data;
@@ -170,6 +172,73 @@ async function render(){
         if(token!==revision||!C.user)return;
         views[key](data);
     }catch(e){if(token===revision){surface.innerHTML=empty(e.message);toast(e.message,true);}}
+}
+async function renderLiveAttendance(key,revisionAtStart){
+    liveExport=[];
+    const end=todayDemo();
+    const start=shiftDay(end,-30);
+    const values={desde:liveFilters.desde||start,hasta:liveFilters.hasta||end,persona:liveFilters.persona};
+    $('#filters').innerHTML='<form class="filter-bar" id="live-attendance-filter">'
+        +field('desde','Desde',values.desde,'date')+field('hasta','Hasta',values.hasta,'date')
+        +select('persona','Empleado',[['','Todos los empleados'],...personOptions().slice(1)],values.persona)
+        +'<button class="btn primary" type="submit">Consultar</button><p class="form-error" hidden></p></form>';
+    submit($('#live-attendance-filter'),async filter=>{
+        if(filter.desde>filter.hasta||(Date.parse(filter.hasta)-Date.parse(filter.desde))/86400000>92)throw new Error('Elige un rango de hasta 93 días.');
+        liveFilters=filter;await render();
+    });
+    const data=await portalesAuth.asistencias(values.desde,values.hasta,values.persona);
+    if(revisionAtStart!==revision||!portalesAuth.connected)return;
+    const columns=['Empleado','Día de asistencia','Movimiento','Fecha y hora del marcaje','Justificación'];
+    const permitByDay=new Map();
+    for(const permit of data.permisos.filter(p=>!p.cancelado)){
+        for(let day=permit.desde>values.desde?permit.desde:values.desde;day<=permit.hasta&&day<=values.hasta;day=shiftDay(day,1)){
+            permitByDay.set(permit.empleado+'~'+day,{...permit,fecha:day});
+        }
+    }
+    const rows=data.marcajes.map(mark=>{
+        const permit=permitByDay.get(mark.empleado+'~'+mark.fecha);
+        return [mark.nombre,mark.fecha,types[mark.tipo],localInput(mark.hora).replace('T',' '),states[permit?.tipo]||'—'];
+    });
+    const days=new Set(data.marcajes.map(mark=>mark.empleado+'~'+mark.fecha));
+    for(const [id,permit] of permitByDay){
+        if(!days.has(id))rows.push([permit.nombre,permit.fecha,'—','—',states[permit.tipo]]);
+    }
+    rows.sort((a,b)=>b[1].localeCompare(a[1])||a[0].localeCompare(b[0],'es'));
+    if(key==='permisos'){
+        surface.innerHTML=panel('Permisos y vacaciones','Para justificar un día, usa Correcciones.',
+            table(['Empleado','Tipo','Desde','Hasta','Motivo','Estado'],data.permisos.map(p=>[p.nombre,states[p.tipo],p.desde,p.hasta,p.motivo,p.cancelado?'Cancelado':'Autorizado'])));
+    }else if(key==='incidencias'){
+        const grouped=new Map();
+        for(const m of data.marcajes){
+            const id=m.empleado+'~'+m.fecha;
+            if(m.fecha>=end||permitByDay.has(id))continue;
+            if(!grouped.has(id))grouped.set(id,[]);
+            grouped.get(id).push(m);
+        }
+        const incomplete=[...grouped.values()].filter(list=>!list.some(m=>m.tipo==='entrada')||!list.some(m=>m.tipo==='salida'));
+        surface.innerHTML=panel('Marcajes incompletos','Días anteriores con entrada o salida pendiente.',
+            table(['Empleado','Día','Marcaje pendiente'],incomplete.map(list=>[list[0].nombre,list[0].fecha,list.some(m=>m.tipo==='entrada')?'Salida':'Entrada'])));
+    }else if(key==='inicio'){
+        const counts=new Map();
+        for(const m of data.marcajes){
+            if(!permitByDay.has(m.empleado+'~'+m.fecha))counts.set(m.fecha,(counts.get(m.fecha)||0)+1);
+        }
+        const dates=[...counts.keys()].sort();
+        const specs=[['Marcajes por día','Periodo seleccionado','bar',dates,[dataset('Marcajes',dates.map(d=>counts.get(d)),color.green)]]];
+        surface.innerHTML=graphCards(specs)+panel('Actividad reciente','',table(columns,rows.slice(0,12)));
+        drawCharts(specs);
+    }else{
+        liveExport=[columns,...rows];
+        const controls=key==='reportes'?button('Descargar Excel','primary','data-action="live-export"')+
+            button('Imprimir','ghost','data-action="print"'):'';
+        surface.innerHTML=panel(key==='reportes'?'Reporte de asistencia':'Marcajes de asistencia',values.desde+' al '+values.hasta,
+            table(columns,rows),controls);
+    }
+}
+function shiftDay(value,days){
+    const day=new Date(value+'T12:00:00Z');
+    day.setUTCDate(day.getUTCDate()+days);
+    return day.toISOString().slice(0,10);
 }
 const mainKpi=[
  ['activos','Empleados activos','Cuentas habilitadas','empleados-activos'],
@@ -256,9 +325,8 @@ function attendance(data){
     $('#sort-order').onchange=e=>{[state.orden,state.direccion]=e.target.value.split(':');state.pagina=1;render();};
 }
 function employeeList(){
-    const rows=catalogs.empleados.map(u=>[personCell(u),u.usuario,u.area,u.puesto,shiftName(u.turno),dateLabel(u.ingreso),active(u.activo),
-      action('Editar','employee',u.id)+action('Expediente','history',u.id)]);
-    surface.innerHTML=panel('Directorio de empleados',catalogs.empleados.length+' trabajadores',table(['Empleado','Usuario','Departamento','Puesto','Turno','Ingreso','Estado','Acciones'],rows,{raw:[0,6,7]}),
+    const rows=catalogs.empleados.map(u=>[u.nombre,action('Editar','employee',u.id)+action('Expediente','history',u.id)]);
+    surface.innerHTML=panel('Directorio de empleados',catalogs.empleados.length+' trabajadores',table(['Empleado','Acciones'],rows,{raw:[1]}),
         button(line('user-plus')+'Nuevo empleado','primary','data-action="employee" data-id="0"'));
 }
 const dayNames=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
@@ -294,7 +362,7 @@ function reports(data){
 function fieldsForm(fields,submitLabel='Guardar cambios'){
     return '<form class="editor-form">'+fields+'<p class="form-error full" role="alert" hidden></p><div class="form-actions full"><button type="submit" class="btn primary">'+esc(submitLabel)+'</button></div></form>';
 }
-const views={inicio:overview,empleados:employeeList,asistencias:attendance,turnos:shifts,permisos:permits,incidencias:issues,correcciones:corrections,reportes:reports};
+const views={inicio:overview,empleados:employeeList,asistencias:attendance,permisos:permits,incidencias:issues,correcciones:corrections,reportes:reports};
 function editor(title,description,fields,onSave,buttonLabel){
     const d=dialog(title,fieldsForm(fields,buttonLabel),description);
     const form=$('.editor-form',d);
@@ -362,10 +430,12 @@ async function seeDetail(id){
     $('#detail-correction',d).onclick=()=>launchCorrection({empleado:r.empleado,fecha:r.fecha,detail:data});
 }
 async function launchCorrection(context={}){
+    const live=portalesAuth.connected;
+    const limit=todayDemo();
     let detail=context.detail??null;
     const candidates=personOptions().slice(1);
     const setup=select('empleado','Empleado',[['','Selecciona…'],...candidates],context.empleado,true)
-      +field('fecha','Jornada',context.fecha??today,'date','required max="'+esc(today)+'"')
+      +field('fecha','Día de asistencia',context.fecha??(live?limit:today),'date','required max="'+esc(live?limit:today)+'"')
       +'<div class="full" id="correction-original"></div>'
       +select('operacion','Operación',[['agregar','Agregar movimiento'],['ajustar','Ajustar hora'],['invalidar','Invalidar movimiento'],['justificar','Justificar ausencia']],context.incidencia?.endsWith('|falta')?'justificar':'agregar')
       +'<div id="correction-absence">'+select('ausencia','Tipo de justificación',typeOptions,'justificada')+'</div>'
@@ -373,8 +443,24 @@ async function launchCorrection(context={}){
       +'<div id="correction-time">'+field('hora','Fecha y hora nueva','','datetime-local','')+'</div>'
       +field('motivo','Motivo','','text','required maxlength="255"')+textArea('observaciones','Observaciones')
       +'<p class="full editor-meta">Responsable: '+esc(C.user.nombre)+' · '+esc(dateLabel(today))+'</p>';
-    const f=editor('Registrar corrección','El motivo, el valor original y el ajuste quedarán en la bitácora.',setup,
-      async(data,form,modal)=>{if(context.incidencia){data.incidencia=context.incidencia;}await saveEditor('corregir',data,modal,{message:'Corrección registrada. Los resultados se actualizaron.'});},'Aplicar corrección');
+    const f=editor('Registrar corrección','Elige el día que quieres corregir. Puedes agregar un marcaje aunque ese día esté vacío.',setup,
+      async(data,form,modal)=>{
+          if(live){
+              if(!detail)throw new Error('Espera a que cargue la jornada antes de guardar.');
+              try {
+                  await portalesAuth.corregir(data);
+              } catch (error) {
+                  await fetchDetail();
+                  visible();
+                  throw error;
+              }
+              toast('Corrección guardada en Portales.');
+              await fetchDetail();
+              return;
+          }
+          if(context.incidencia)data.incidencia=context.incidencia;
+          await saveEditor('corregir',data,modal,{message:'Corrección registrada. Los resultados se actualizaron.'});
+      },'Aplicar corrección');
     if(context.incidencia){f.empleado.setAttribute('aria-readonly','true');f.fecha.readOnly=true;$$('option',f.empleado).forEach(o=>o.disabled=o.value!==String(context.empleado));}
     let fetching=0;
     function visible(){
@@ -383,24 +469,42 @@ async function launchCorrection(context={}){
         if(f.movimiento){f.movimiento.disabled=!needMove;f.movimiento.required=needMove;}
         f.hora.disabled=!needTime;f.hora.required=needTime;f.tipo.disabled=op!=='agregar';
         $('#correction-absence',f).hidden=op!=='justificar';f.ausencia.disabled=op!=='justificar';
+        if(live)f.querySelector('[type=submit]').disabled=Boolean(f.dataset.pending)||!detail||(needMove&&!detail.movements.some(m=>!m.invalidado));
     }
     function update(){
         const m=detail?.movements.filter(x=>!x.invalidado)??[];
-        $('#correction-original',f).innerHTML=detail?'<details class="original-detail"><summary>Movimientos originales ('+m.length+')</summary>'+movementsTable(m)+'</details>':'';
-        $('#correction-movement',f).innerHTML=select('movimiento','Movimiento original',[['','Selecciona…'],...m.map(x=>[x.id,types[x.tipo]+' · '+clockText(x.hora,true)])],'');
+        const history=live&&detail?.bitacora?.length
+            ? '<details class="original-detail"><summary>Bitácora ('+detail.bitacora.length+')</summary>'+detail.bitacora.map(entry=>
+                '<details><summary>'+esc(entry.operacion)+' · '+esc(entry.motivo)+'</summary><p>Administrador: '+esc(entry.administrador_id)
+                +' · '+esc(localInput(entry.creado_en).replace('T',' '))+'</p><h3>Antes</h3>'+movementsTable(entry.anterior)
+                +'<h3>Después</h3>'+movementsTable(entry.nuevo)+'</details>').join('')+'</details>' : '';
+        $('#correction-original',f).innerHTML=detail
+            ? '<details class="original-detail" '+(live?'open':'')+'><summary>Marcajes de la jornada ('+m.length+' vigentes)</summary>'
+                +(detail.movements.length?movementsTable(live?detail.movements:m):'<p>Este día aún no tiene marcajes. Usa «Agregar movimiento».</p>')+'</details>'
+                +(detail.justificacion?'<p>Justificación vigente: '+esc(states[detail.justificacion.tipo])+'</p>':'')+history : '';
+        $('#correction-movement',f).innerHTML=select('movimiento','Marcaje existente',[['','Selecciona…'],...m.map(x=>[x.id,types[x.tipo]+' · '+dateLabel(localInput(x.hora))+' · '+clockText(x.hora,true)])],'');
         f.movimiento.onchange=()=>{const old=m.find(x=>x.id==f.movimiento.value);if(old)f.hora.value=localInput(old.hora);};
         visible();
     }
     async function fetchDetail(){
-        const token=++fetching;detail=null;update();
+        const token=++fetching;detail=null;formError(f,'');update();
         if(!f.empleado.value||!f.fecha.value)return;
         try{
-            const loaded=await api('detalle',{params:{id:f.empleado.value+'~'+f.fecha.value},label:'Consultando valor original…'});
-            if(token===fetching){detail=loaded;update();}
-        }catch(e){formError(f,e.message);}
+            const result=live?await portalesAuth.jornada(f.empleado.value,f.fecha.value):
+                await api('detalle',{params:{id:f.empleado.value+'~'+f.fecha.value},label:'Consultando valor original…'});
+            if(token===fetching&&f.isConnected){detail=live?{...result,movements:result.movimientos}:result;update();}
+        }catch(e){if(token===fetching&&f.isConnected)formError(f,e.message);}
     }
-    f.operacion.onchange=visible;
-    f.empleado.onchange=fetchDetail;f.fecha.onchange=fetchDetail;
+    f.operacion.onchange=()=>{
+        if(f.operacion.value==='agregar')f.hora.value='';
+        visible();
+    };
+    f.addEventListener('submit-complete',visible);
+    f.empleado.onchange=fetchDetail;
+    f.fecha.onchange=()=>{
+        f.hora.value='';
+        void fetchDetail();
+    };
     update();if(!detail&&context.empleado)await fetchDetail();
 }
 function seeAudit(id){
@@ -443,6 +547,12 @@ surface.addEventListener('click',async e=>{
           case 'audit':seeAudit(id);break;
           case 'history':await seeHistory(id);break;
           case 'export':b.disabled=true;try{await exportReport(raw);}finally{b.disabled=false;}break;
+          case 'live-export':{
+              const workbook=XLSX.utils.book_new();
+              XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet(liveExport),'Asistencias');
+              XLSX.writeFile(workbook,'tuled-asistencias.xlsx');
+              break;
+          }
           case 'print':window.print();break;
         }
     }catch(e){toast(e.message,true);}
