@@ -15,6 +15,7 @@ const defaultFilter=()=>({periodo:C.settings.periodo,desde:'',hasta:'',empleado:
 let state=defaultFilter(),section='inicio',catalogs,revision=0,cleanup=[];
 let liveFilters={desde:'',hasta:'',persona:''};
 let liveExport=null;
+let livePermits=[];
 const surface=$('#module');
 const line=name=>lucide(name);
 function button(label,cls='ghost',attrs=''){return '<button class="btn '+cls+'" type="button" '+attrs+'>'+label+'</button>';}
@@ -212,8 +213,12 @@ async function renderLiveAttendance(key,revisionAtStart){
     }
     rows.sort((a,b)=>b[1].localeCompare(a[1])||a[0].localeCompare(b[0],'es'));
     if(key==='permisos'){
-        surface.innerHTML=panel('Permisos y vacaciones','Para justificar un día, usa Correcciones.',
-            table(['Empleado','Tipo','Desde','Hasta','Motivo','Estado'],permits.map(p=>[p.nombre,states[p.tipo],p.desde,p.hasta,p.motivo,p.cancelado?'Cancelado':'Autorizado'])));
+        livePermits=permits;
+        surface.innerHTML=panel('Permisos y vacaciones','Consulta o registra una ausencia para uno o varios días.',
+            table(['Empleado','Tipo','Desde','Hasta','Motivo','Estado','Acción'],
+                permits.map(p=>[p.nombre,states[p.tipo],p.desde,p.hasta,p.motivo,p.cancelado?'Cancelado':'Autorizado',
+                    p.cancelado?'':action('Cancelar','cancel-live-permit',p.id)]),{raw:[6]}),
+            button('Registrar permiso','primary','data-action="new-live-permit"'));
     }else if(key==='incidencias'){
         const incomplete=[...groups.entries()].filter(([id,list])=>list[0].fecha<end&&!permitByDay.has(id)
             &&(!list.some(m=>m.tipo==='entrada')||!list.some(m=>m.tipo==='salida')));
@@ -441,6 +446,37 @@ function editPermit(id){
       +select('estado','Estado',[['autorizado','Autorizado'],['cancelado','Cancelado']],p.estado)+field('motivo','Motivo',p.motivo,'text','required maxlength="255"'),
       (data,form,modal)=>saveEditor('guardar-permiso',{id,...data},modal));
 }
+function registerLivePermit(){
+    const date=todayDemo();
+    let previous='',requestId;
+    editor('Registrar permiso','El rango incluye las dos fechas.',
+        select('empleado','Empleado',[['','Selecciona…'],...personOptions().slice(1)],liveFilters.persona,true)
+        +select('tipo','Tipo de ausencia',typeOptions,'permiso')
+        +field('desde','Fecha de inicio',date,'date')+field('hasta','Fecha de fin',date,'date')
+        +field('motivo','Motivo','','text','required maxlength="255"'),
+        async(data,form,modal)=>{
+            if(!data.desde||!data.hasta||data.hasta<data.desde)throw new Error('La fecha de fin debe ser igual o posterior a la de inicio.');
+            const payload=JSON.stringify(data);
+            if(payload!==previous){requestId=uuid();previous=payload;}
+            await portalesAuth.registrarPermiso(data,requestId);
+            modal.close();
+            liveFilters={desde:data.desde,hasta:data.hasta>shiftDay(data.desde,92)?shiftDay(data.desde,92):data.hasta,persona:data.empleado};
+            toast('Permiso guardado en Portales.');
+            await render();
+        });
+}
+function cancelLivePermit(id){
+    const permit=livePermits.find(row=>row.id===id&&!row.cancelado);
+    if(!permit)return;
+    editor('Cancelar permiso',permit.nombre+' · '+dateLabel(permit.desde)+' al '+dateLabel(permit.hasta),
+        '<p class="full">El permiso quedará en el historial y dejará de justificar esas fechas.</p>',
+        async(data,form,modal)=>{
+            await portalesAuth.cancelarPermiso(id);
+            modal.close();
+            toast('Permiso cancelado en Portales.');
+            await render();
+        },'Confirmar cancelación');
+}
 function editIssue(id){
     const r=issuesCache.find(x=>x.id===id);if(!r)return;
     editor('Revisar incidencia',r.nombre+' · '+dateLabel(r.fecha)+' · '+(states[r.tipo]??r.tipo),
@@ -579,6 +615,8 @@ surface.addEventListener('click',async e=>{
           case 'employee':editEmployee(id);break;
           case 'shift':editShift(id);break;
           case 'permit':editPermit(id);break;
+          case 'new-live-permit':registerLivePermit();break;
+          case 'cancel-live-permit':cancelLivePermit(id);break;
           case 'issue':editIssue(raw);break;
           case 'correction':await launchCorrection();break;
           case 'issueCorrection':issued=issuesCache.find(x=>x.id===raw);if(issued)await launchCorrection({empleado:issued.empleado,fecha:issued.fecha,incidencia:raw});break;
