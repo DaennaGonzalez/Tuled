@@ -8,10 +8,9 @@ const modules={
     incidencias:['Incidencias','Revisa retardos, faltas, salidas anticipadas y jornadas incompletas.','incidencias'],
     correcciones:['Correcciones','Ajusta movimientos y consulta el historial de cambios.','correcciones'],
     permisos:['Permisos y vacaciones','Registra ausencias justificadas, permisos y vacaciones.','calendar-days',true],
-    reportes:['Reportes','Consulta, imprime o descarga las jornadas y los acumulados.','file-spreadsheet',true],
-    departamentos:['Departamentos','Organiza el equipo por áreas de trabajo.','factory',true]
+    reportes:['Reportes','Consulta, imprime o descarga las jornadas y los acumulados.','file-spreadsheet',true]
 };
-const labels={inicio:'Inicio',empleados:'Empleados',asistencias:'Asistencias',turnos:'Turnos y horarios',incidencias:'Incidencias',correcciones:'Correcciones',permisos:'Permisos y vacaciones',reportes:'Reportes',departamentos:'Departamentos'};
+const labels={inicio:'Inicio',empleados:'Empleados',asistencias:'Asistencias',turnos:'Turnos y horarios',incidencias:'Incidencias',correcciones:'Correcciones',permisos:'Permisos y vacaciones',reportes:'Reportes'};
 const filtered=new Set(['inicio','asistencias','incidencias','correcciones','reportes']);
 const defaultFilter=()=>({periodo:C.settings.periodo,desde:'',hasta:'',empleado:'',departamento:'',buscar:'',pagina:1,orden:'fecha',direccion:'desc',tipo:'asistencia'});
 let state=defaultFilter(),section='inicio',catalogs,revision=0,cleanup=[];
@@ -37,7 +36,7 @@ const textArea=(name,label,value='',extra='')=>'<label class="full">'+esc(label)
 const activeOpts=[[1,'Activo'],[0,'Inactivo']];
 const yesNo=[[1,'Sí'],[0,'No']];
 const periodOptions=[['dia','Hoy'],['semana','Últimos 7 días'],['quincena','Quincena actual'],['mes','Mes actual'],['rango','Rango personalizado']];
-const reportOptions=[['asistencia','Asistencia y jornada'],['empleado','Horas por empleado'],['departamento','Horas por departamento'],['retardos','Retardos y faltas'],['extra','Excedente registrado'],['descansos','Descansos'],['correcciones','Correcciones administrativas']];
+const reportOptions=[['asistencia','Asistencia y jornada'],['empleado','Horas por empleado'],['departamento','Horas por departamento'],['retardos','Retardos y faltas'],['permisos','Permisos y vacaciones'],['extra','Excedente registrado'],['descansos','Descansos'],['correcciones','Correcciones administrativas']];
 const typeOptions=[['permiso','Permiso'],['vacaciones','Vacaciones'],['justificada','Ausencia justificada']];
 const active=v=>badge(v?'trabajando':'sin_entrada',v?'Activo':'Inactivo');
 const shiftName=id=>catalogs.turnos.find(x=>x.id==id)?.nombre??'Sin turno';
@@ -63,14 +62,57 @@ async function adminStart(){
     if(!C.user){showLogin();return;}
     $('#admin-login').hidden=true;$('#admin-shell').hidden=false;
     $('#profile-name').textContent=C.user.nombre;$('#avatar').textContent=initialLetters(C.user.nombre);
-    $('#demo-badge').hidden=C.settings.modo!=='demo';
-    try{await syncClock();catalogs=await api('catalogos',{label:'Preparando el panel…'});section=Object.hasOwn(modules,location.hash.slice(1))?location.hash.slice(1):'inicio';await render();}
+    try{
+        await syncClock();
+        catalogs=await api('catalogos',{label:'Preparando el panel…'});
+        section=Object.hasOwn(modules,location.hash.slice(1))?location.hash.slice(1):'inicio';
+        if(decemberPreview){
+            state={...state,periodo:'rango',desde:'2026-12-01',hasta:'2026-12-31'};
+        }else if(section==='inicio'&&C.settings.modo==='demo'&&catalogs.ultimoEjemplo&&today>catalogs.ultimoEjemplo){
+            const start=new Date(catalogs.ultimoEjemplo+'T12:00:00Z');
+            start.setUTCDate(start.getUTCDate()-13);
+            state={...state,periodo:'rango',desde:start.toISOString().slice(0,10),hasta:catalogs.ultimoEjemplo};
+        }
+        await render();
+    }
     catch(e){if(C.user){surface.innerHTML=empty(e.message);toast(e.message,true);}}
 }
 const form=$('#login-form');
-login(form,async()=>{history.replaceState(null,'',location.pathname+'#inicio');state=defaultFilter();await adminStart();});
-$('#profile-button').onclick=changePassword;$('#logout').innerHTML=line('log-out')+'Cerrar sesión';
+const productionPortal=location.hostname==='tuled.com.mx'||location.hostname==='www.tuled.com.mx';
+const adminEmail='admin.asistencia@tuled.com.mx';
+form.elements.usuario.closest('label').firstChild.textContent=productionPortal&&!decemberPreview?'Correo administrativo':'Correo o usuario';
+form.elements.usuario.value=decemberPreview?'admin':'admin.asistencia@tuled.com.mx';
+if(productionPortal&&!decemberPreview){
+    form.elements.usuario.type='email';
+    form.elements.usuario.value=adminEmail;
+}
+submit(form,async data=>{
+    const email=data.usuario.trim();
+    if(productionPortal&&!decemberPreview&&!email.includes('@'))throw new Error('Ingresa tu correo administrativo.');
+    if(email.includes('@')){
+        let rows;
+        try{rows=await portalesAuth.signIn(email,data.clave);}
+        finally{form.elements.clave.value='';}
+        C.user={nombre:'Administración TULED'};
+        catalogs={empleados:rows,departamentos:[],turnos:[]};
+        $('#admin-login').hidden=true;$('#admin-shell').hidden=false;
+        $('#profile-name').textContent=C.user.nombre;$('#avatar').textContent='AT';
+        section=Object.hasOwn(modules,location.hash.slice(1))?location.hash.slice(1):'empleados';
+        await render();
+        return;
+    }
+    const response=await api('login',{data,label:'Iniciando sesión…'});
+    C.user=response.user;C.csrf=response.csrf;form.elements.clave.value='';
+    history.replaceState(null,'',location.pathname+location.search+'#inicio');state=defaultFilter();await adminStart();
+});
+$('#profile-button').onclick=()=>{if(!portalesAuth.connected)changePassword();};$('#logout').innerHTML=line('log-out')+'Cerrar sesión';
 $('#logout').onclick=async()=>{
+    if(portalesAuth.connected){
+        const closing=portalesAuth.signOut();
+        showLogin();
+        await closing.catch(()=>toast('No se pudo confirmar el cierre con Portales.',true));
+        return;
+    }
     try{const res=await api('logout',{data:{},label:'Cerrando sesión…'});C.csrf=res.csrf;showLogin();}
     catch(e){toast(e.message,true);}
 };
@@ -100,11 +142,26 @@ function pickFilters(key){const v={...state};if(key!=='asistencias')delete v.bus
 async function render(){
     if(!catalogs||!C.user)return;
     const key=section,token=++revision;
-    cleanup.forEach(x=>x.destroy());cleanup=[];setNav();drawFilters();
+    cleanup.forEach(x=>x.destroy());cleanup=[];setNav();
+    if(portalesAuth.connected)$('#filters').replaceChildren();else drawFilters();
     $('#module-title').textContent=modules[key][0];$('#module-description').textContent=modules[key][1];
     const params=pickFilters(key);
     surface.innerHTML='<div class="module-pending">Cargando información…</div>';
     try{
+        if(portalesAuth.connected){
+            if(key==='empleados'){
+                const rows=await portalesAuth.directory();
+                if(token!==revision||!portalesAuth.connected)return;
+                catalogs.empleados=rows;
+                surface.innerHTML=panel('Directorio de empleados',rows.length+' empleados de Portales',
+                    table(['Empleado','Número','Área','Turno','Acceso'],rows.map(u=>[
+                        u.nombre,u.numero??'Por asignar',u.departamento??'Por asignar',u.turno??'Por asignar',u.activo?'Activo':'Pendiente de activación'
+                    ])));
+            }else{
+                surface.innerHTML=panel(modules[key][0],'',empty('Este módulo está pendiente de conexión con Portales.'));
+            }
+            return;
+        }
         let data;
         if(key==='inicio')data=await api('dashboard',{params,label:'Cargando dashboard…'});
         else if(['asistencias','incidencias','correcciones','permisos','reportes'].includes(key)){
@@ -175,16 +232,16 @@ function statusCell(r){
 function overview(data){
     const specs=charts(data),p=data.periodo;
     surface.innerHTML='<div class="summary-title"><div><h2>Indicadores principales</h2><p>'+esc(dateLabel(p.desde)+' al '+dateLabel(p.hasta))+'</p></div>'+button('Ver asistencias','ghost','data-action="route" data-id="asistencias"')+'</div>'
-      +kpis(mainKpi,data.metrics,'main-kpis')+graphCards(specs.slice(0,2))
+      +kpis(mainKpi,data.metrics,'main-kpis')+graphCards(specs.slice(0,4))
       +'<div class="summary-title"><div><h2>Seguimiento de jornada</h2></div></div>'+kpis(otherKpi,data.metrics,'support-kpis')
       +panel('Jornadas recientes','Últimas entradas del periodo',recentTable(data.recent))
-      +'<details class="chart-details"><summary>Más gráficas de asistencia</summary>'+graphCards(specs.slice(2),2)+'</details>';
+      +'<details class="chart-details"><summary>Más gráficas de asistencia</summary>'+graphCards(specs.slice(4),4)+'</details>';
     const detail=$('.chart-details',surface);
-    drawCharts(specs.slice(0,2));
+    drawCharts(specs.slice(0,4));
     detail.addEventListener('toggle',()=>{
         if(!detail.open||detail.dataset.ready)return;
         detail.dataset.ready='1';
-        drawCharts(specs.slice(2),2);
+        drawCharts(specs.slice(4),4);
     });
 }
 function attendance(data){
@@ -208,10 +265,6 @@ const dayNames=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
 function shifts(){
     const rows=catalogs.turnos.map(s=>[s.nombre,s.entrada.slice(0,5)+' – '+s.salida.slice(0,5)+(s.salida<s.entrada?' · nocturno':''),dayNames.filter((_,i)=>s.dias&(1<<i)).join(', '),s.descanso+' min · '+(s.computable?'Computable':'No computable'),s.tolerancia+' min',s.empleados,active(s.activo),action('Editar','shift',s.id)]);
     surface.innerHTML=panel('Turnos configurados','El turno puede terminar al día siguiente.',table(['Turno','Horario','Días','Descanso','Tolerancia','Empleados asignados','Estado','Acciones'],rows,{raw:[6,7]}),button('Nuevo turno','primary','data-action="shift" data-id="0"'));
-}
-function departments(){
-    const rows=catalogs.departamentos.map(d=>[d.nombre,catalogs.empleados.filter(u=>u.departamento===d.id&&u.activo).length,active(d.activo),action('Editar','department',d.id)]);
-    surface.innerHTML=panel('Áreas de trabajo','Departamentos disponibles para los empleados.',table(['Departamento','Empleados activos','Estado','Acciones'],rows,{raw:[2,3]}),button('Nuevo departamento','primary','data-action="department" data-id="0"'));
 }
 let permitsCache=[],issuesCache=[],correctionsCache=[];
 function permits(rows){
@@ -241,7 +294,7 @@ function reports(data){
 function fieldsForm(fields,submitLabel='Guardar cambios'){
     return '<form class="editor-form">'+fields+'<p class="form-error full" role="alert" hidden></p><div class="form-actions full"><button type="submit" class="btn primary">'+esc(submitLabel)+'</button></div></form>';
 }
-const views={inicio:overview,empleados:employeeList,asistencias:attendance,turnos:shifts,departamentos:departments,permisos:permits,incidencias:issues,correcciones:corrections,reportes:reports};
+const views={inicio:overview,empleados:employeeList,asistencias:attendance,turnos:shifts,permisos:permits,incidencias:issues,correcciones:corrections,reportes:reports};
 function editor(title,description,fields,onSave,buttonLabel){
     const d=dialog(title,fieldsForm(fields,buttonLabel),description);
     const form=$('.editor-form',d);
@@ -264,7 +317,7 @@ function editEmployee(id){
       +field('usuario','Usuario',current.usuario,'text','required maxlength="80"')+field('puesto','Puesto',current.puesto,'text','required maxlength="100"')
       +catalogSelect('departamento','Departamento',catalogs.departamentos,current.departamento)+catalogSelect('turno','Turno',catalogs.turnos,current.turno)
       +field('ingreso','Fecha de ingreso',current.ingreso,'date')+select('activo','Estado',activeOpts,+current.activo)
-      +field('clave',row?'Nueva contraseña (opcional)':'Contraseña inicial','','password',(row?'':'required ')+'minlength="10" maxlength="72" autocomplete="new-password"')
+      +(C.settings.modo==='demo'?'<p class="full editor-meta">El acceso de este entorno usa la clave de demostración.</p>':field('clave',row?'Nueva contraseña (opcional)':'Contraseña inicial','','password',(row?'':'required ')+'minlength="10" maxlength="72" autocomplete="new-password"'))
       +'<label>Fotografía opcional<input type="file" accept="image/png,image/jpeg,image/webp" id="photo-upload"><small>Hasta 350 KB.</small></label>'
       +(current.foto?'<label class="check-label full"><input type="checkbox" name="quitar_foto" value="1">Quitar fotografía actual</label>':''),
       async(data,form,d)=>{
@@ -283,11 +336,6 @@ function editShift(id){
         +field('tolerancia','Tolerancia de entrada (minutos)',s.tolerancia,'number','required min="0" max="240"')
         +select('computable','Descanso computable',yesNo,s.computable)+select('multiples','Permitir varios descansos',yesNo,s.multiples)+days,
         async(data,form,d)=>{const dias=$$('[data-day]:checked',form).reduce((n,e)=>n+Number(e.value),0);if(!dias)throw new Error('Selecciona al menos un día laborable.');await saveEditor('guardar-turno',{id,dias,...data},d,{refresh:true});});
-}
-function editDepartment(id){
-    const d=catalogs.departamentos.find(x=>x.id===id)??{activo:true};
-    editor(id?'Editar departamento':'Crear departamento','',field('nombre','Nombre',d.nombre,'text','required maxlength="100"')+select('activo','Estado',activeOpts,+d.activo),
-      (data,form,modal)=>saveEditor('guardar-departamento',{id,...data},modal,{refresh:true}));
 }
 function editPermit(id){
     const p=permitsCache.find(x=>x.id===id)??{desde:today,hasta:today,estado:'autorizado',tipo:'permiso'};
@@ -320,12 +368,13 @@ async function launchCorrection(context={}){
       +field('fecha','Jornada',context.fecha??today,'date','required max="'+esc(today)+'"')
       +'<div class="full" id="correction-original"></div>'
       +select('operacion','Operación',[['agregar','Agregar movimiento'],['ajustar','Ajustar hora'],['invalidar','Invalidar movimiento'],['justificar','Justificar ausencia']],context.incidencia?.endsWith('|falta')?'justificar':'agregar')
+      +'<div id="correction-absence">'+select('ausencia','Tipo de justificación',typeOptions,'justificada')+'</div>'
       +'<div id="correction-movement"></div><div id="correction-type">'+select('tipo','Movimiento',Object.entries(types),context.incidencia?.endsWith('|salida_omitida')?'salida':'entrada')+'</div>'
       +'<div id="correction-time">'+field('hora','Fecha y hora nueva','','datetime-local','')+'</div>'
       +field('motivo','Motivo','','text','required maxlength="255"')+textArea('observaciones','Observaciones')
       +'<p class="full editor-meta">Responsable: '+esc(C.user.nombre)+' · '+esc(dateLabel(today))+'</p>';
     const f=editor('Registrar corrección','El motivo, el valor original y el ajuste quedarán en la bitácora.',setup,
-      async(data,form,modal)=>{if(context.incidencia){data.incidencia=context.incidencia;}await saveEditor('corregir',data,modal,{message:'Corrección registrada. Las horas se recalcularon.'});},'Aplicar corrección');
+      async(data,form,modal)=>{if(context.incidencia){data.incidencia=context.incidencia;}await saveEditor('corregir',data,modal,{message:'Corrección registrada. Los resultados se actualizaron.'});},'Aplicar corrección');
     if(context.incidencia){f.empleado.setAttribute('aria-readonly','true');f.fecha.readOnly=true;$$('option',f.empleado).forEach(o=>o.disabled=o.value!==String(context.empleado));}
     let fetching=0;
     function visible(){
@@ -333,6 +382,7 @@ async function launchCorrection(context={}){
         $('#correction-movement',f).hidden=!needMove;$('#correction-time',f).hidden=!needTime;$('#correction-type',f).hidden=op!=='agregar';
         if(f.movimiento){f.movimiento.disabled=!needMove;f.movimiento.required=needMove;}
         f.hora.disabled=!needTime;f.hora.required=needTime;f.tipo.disabled=op!=='agregar';
+        $('#correction-absence',f).hidden=op!=='justificar';f.ausencia.disabled=op!=='justificar';
     }
     function update(){
         const m=detail?.movements.filter(x=>!x.invalidado)??[];
@@ -386,7 +436,6 @@ surface.addEventListener('click',async e=>{
           case 'detail':await seeDetail(raw);break;
           case 'employee':editEmployee(id);break;
           case 'shift':editShift(id);break;
-          case 'department':editDepartment(id);break;
           case 'permit':editPermit(id);break;
           case 'issue':editIssue(raw);break;
           case 'correction':await launchCorrection();break;
@@ -398,4 +447,5 @@ surface.addEventListener('click',async e=>{
         }
     }catch(e){toast(e.message,true);}
 });
-adminStart();
+if(productionPortal&&!decemberPreview)showLogin();
+else adminStart();

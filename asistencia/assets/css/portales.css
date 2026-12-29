@@ -1,0 +1,154 @@
+.home {
+    display: flex;
+    flex-direction: column;
+    min-height: 100svh;
+    isolation: isolate;
+    background: #06291d;
+    color: #fff;
+}
+
+.home .landing-header {
+    width: min(1240px, calc(100% - 36px));
+    margin: 0 auto;
+    padding-block: 14px;
+    border-color: #e1fff442;
+}
+
+.home .landing {
+    width: min(1120px, calc(100% - 36px));
+    margin: 0 auto auto;
+    padding: clamp(22px, 6vh, 70px) 0 24px;
+}
+
+.home .landing h1 {
+    margin: 0 0 clamp(22px, 4vh, 42px);
+    font-size: clamp(2.25rem, 5.8vw, 5rem);
+    text-align: center;
+    text-wrap: balance;
+}
+
+.home .portal-grid { gap: clamp(12px, 2vw, 24px); }
+
+.home .portal-card {
+    display: grid;
+    align-content: center;
+    min-height: clamp(235px, 37vh, 370px);
+    gap: 18px;
+    padding: clamp(20px, 4vw, 46px);
+    border-color: #dffff1a6;
+    color: #102f24;
+    background: #effaf0e8;
+    backdrop-filter: blur(12px);
+}
+
+.home .primary-portal {
+    color: #fff;
+    background: linear-gradient(145deg, #064c39ed, #087851e6);
+}
+
+.home .portal-art { width: 84px; height: 84px; }
+.home .portal-art .icon { width: 67px; height: 67px; }
+.home .portal-card h2 { font-size: clamp(1.55rem, 3vw, 2.55rem); }
+.home .portal-card p { color: #36584b; }
+.home .primary-portal p { color: #e3f8ee; }
+.home .portal-link {
+    display: inline-flex;
+    padding: 8px 14px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+}
+.home .portal-card:is(:hover, :focus-visible) { border-color: #91edbb; }
+.home .portal-card:is(:hover, :focus-visible) .portal-link { background: #10b98124; }
+
+#admin-login {
+    isolation: isolate;
+    min-height: 100svh;
+    background: #06291d;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(14px, 4vw, 62px);
+    padding: clamp(18px, 5vw, 80px);
+}
+
+#admin-login .auth-art {
+    min-height: 0;
+    overflow: visible;
+    padding: 0;
+    background: transparent;
+}
+
+#admin-login .auth-art::before,
+#admin-login .auth-art::after { content: none; }
+
+#admin-login .auth-header { display: flex; align-items: center; gap: 14px; }
+#admin-login .auth-art > div { padding: clamp(20px, 6vh, 68px) 0 0; }
+#admin-login .auth-art h1 {
+    font-size: clamp(2rem, 5.4vw, 5.3rem);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+#admin-login .auth-art p { color: #e4f8ed; }
+#admin-login .auth-form {
+    width: min(100%, 530px);
+    padding: clamp(20px, 4vw, 48px);
+    border: 1px solid #dcf5e7;
+    border-radius: 26px;
+    background: #f4fcf6f2;
+    box-shadow: 0 24px 56px #001b1260;
+    backdrop-filter: blur(14px);
+}
+
+@media (max-width: 700px) {
+    .home .portal-card { min-height: 0; }
+    .home .portal-art { width: 60px; height: 60px; }
+    .home .portal-art .icon { width: 48px; height: 48px; }
+    #admin-login { grid-template-columns: 1fr; align-content: center; }
+    #admin-login .auth-art > div { padding-top: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .home .portal-card { transition: none; }
+    .home .portal-card:hover { transform: none; }
+}
+
+.admin-body {
+    background: radial-gradient(ellipse at 85% 0, #bbdfd0 0, transparent 52%),
+        linear-gradient(145deg, #edf7f1, #e0efe7);
+}
+.admin-main { margin-inline: auto; width: min(100%, 1600px); }
+.admin-main .chart-surface { height: clamp(185px, 25vh, 290px); }
+.admin-main .graph-grid .panel { background: #fbfffd; }
+
+@media (min-width: 701px) {
+    .home .landing {
+        margin-block: 0 auto;
+        padding-block: clamp(24px, 6vh, 62px) 24px;
+    }
+    .home .landing h1 { font-size: clamp(2.85rem, 6vw, 5.6rem); }
+    .home .portal-card { justify-items: center; text-align: center; }
+    .home .portal-card h2 { font-size: clamp(1.65rem, 3vw, 2.9rem); }
+    .home .portal-card p { font-size: clamp(.95rem, 1.35vw, 1.15rem); }
+    #admin-login .auth-art h1 {
+        font-size: clamp(1.55rem, 3.2vw, 3.5rem);
+        line-height: 1.12;
+    }
+}
+
+@media screen {
+    .admin .table-scroll {
+        border: 1px solid #9fbdb0;
+        background: #fff;
+    }
+    .admin .table-scroll th {
+        background: #14513e;
+        color: #fff;
+        border-color: #487e6b;
+    }
+    .admin .table-scroll td { border-bottom: 1px solid #bdd2c8; }
+    .admin .table-scroll tbody tr:nth-child(even) > td { background: #e9f4ee; }
+    .admin .table-scroll tbody tr:hover > td { background: #d9eee3; }
+}
+
+@media print {
+    .admin-body { background: #fff; }
+}

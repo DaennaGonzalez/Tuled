@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Directorio de empleados | TULED</title>
+    <link rel="stylesheet" href="../assets/css/style.css">
+    <link rel="stylesheet" href="../assets/css/checkin.css">
+    <link rel="stylesheet" href="../assets/css/portales.css">
+    <script defer src="../assets/js/checkin-video.js"></script>
+    <script defer src="../assets/js/directorio.js"></script>
+</head>
+<body class="admin">
+    <div class="admin-auth" id="admin-login">
+        <div class="checkin-backdrop" aria-hidden="true">
+            <video id="checkin-video" muted loop playsinline preload="none"
+                data-src="https://res.cloudinary.com/dbsjtpqpa/video/upload/ac_none,q_auto,f_mp4/v1793156538/VIDEOTULED1_ry1gh2.mp4"></video>
+        </div>
+        <div class="auth-art">
+            <header class="auth-header">
+                <a class="brand-logo" href="../" aria-label="Volver a portales"><img src="../assets/logos/logotuled.png" alt="TULED"></a>
+                <button class="checkin-video-toggle" type="button" aria-label="Pausar fondo" aria-controls="checkin-video" hidden><span aria-hidden="true">Ⅱ</span></button>
+            </header>
+            <div><h1>PANEL PARA ADMINISTRACIÓN</h1><p>Mantén al personal de Tuled, bien administrado.</p></div>
+        </div>
+        <main class="auth-form">
+            <h2>Acceso administrativo</h2>
+            <form id="directorio-login">
+                <label>Correo electrónico
+                    <input name="email" type="email" autocomplete="username" required value="admin.asistencia@tuled.com.mx">
+                </label>
+                <label>Contraseña
+                    <input name="password" type="password" autocomplete="current-password" required>
+                </label>
+                <p class="form-error" id="directorio-error" role="alert" hidden></p>
+                <button class="btn primary wide" type="submit">Ingresar al directorio</button>
+            </form>
+        </main>
+    </div>
+    <div class="admin-body" id="directorio-panel" hidden>
+        <header class="topbar">
+            <a class="brand-logo" href="../" aria-label="Volver a portales"><img src="../assets/logos/logotuled.png" alt="TULED"></a>
+            <button class="btn ghost" id="directorio-salir" type="button">Cerrar sesión</button>
+        </header>
+        <main class="admin-main">
+            <header class="page-head"><div><h1>Directorio de empleados</h1><p id="directorio-total" aria-live="polite"></p></div></header>
+            <section class="panel" aria-label="Listado de empleados">
+                <div class="panel-head">
+                    <label>Buscar por nombre o número <input id="directorio-buscar" type="search"></label>
+                    <button class="btn ghost" id="directorio-actualizar" type="button">Actualizar</button>
+                </div>
+                <p class="form-error" id="directorio-carga-error" role="status" hidden></p>
+                <div class="table-scroll">
+                    <table>
+                        <thead><tr><th scope="col">Empleado</th><th scope="col">Número</th><th scope="col">Área</th><th scope="col">Turno</th><th scope="col">Acceso</th></tr></thead>
+                        <tbody id="directorio-empleados"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+</body>
+</html>

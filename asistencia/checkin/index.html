@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Portal de empleados | Tuled Asistencia</title>
+<title>Check In | TULED Control de Asistencia</title>
 <link rel="icon" type="image/png" href="/asistencia/assets/icons/hora-entrada.png">
 <link rel="stylesheet" href="/asistencia/assets/css/style.css">
 <link rel="stylesheet" href="/asistencia/assets/css/checkin.css">
@@ -12,19 +12,47 @@
 <div id="loading" class="loading" popover="manual" aria-hidden="true"><div class="loading-content" role="status" aria-live="polite"><img src="/asistencia/assets/logos/logoloading.gif" alt="Tuled"><span id="loading-label">Cargando información…</span></div></div>
 <div id="toasts" class="toasts" aria-live="polite"></div>
 <dialog id="dialog"><div id="dialog-body"></div></dialog>
-<header class="landing-header"><a href="../"><span class="brand"><span class="brand-logo"><img src="/asistencia/assets/logos/logotuled.png" alt="Tuled"></span><span><strong>Tuled Asistencia</strong><small>Control de jornada</small></span></span></a><span class="connection"><i></i><span data-connection>Comprobando conexión</span></span></header>
+<header class="landing-header">
+    <a class="brand-logo" href="../" aria-label="Volver al portal de asistencia"><img src="/asistencia/assets/logos/logotuled.png" alt="Tuled"></a>
+    <button class="checkin-video-toggle" type="button" aria-label="Pausar fondo" aria-controls="checkin-video" hidden><span aria-hidden="true">Ⅱ</span></button>
+</header>
 <main class="terminal" id="terminal" aria-busy="false">
     <section class="terminal-clock" aria-label="Fecha y hora">
-        <span class="kicker">PORTAL DE EMPLEADOS</span>
+        <span class="kicker">TULED CONTROL DE ASISTENCIA</span>
         <div data-clock>--:--:--</div>
         <time data-date>Obteniendo fecha</time>
     </section>
     <section class="terminal-card welcome" id="terminal-view"></section>
-    <footer id="terminal-footer">
-        Tuled Asistencia <span>·</span> Terminal de registro
-        <button class="checkin-video-toggle" type="button" hidden>Pausar fondo</button>
-    </footer>
 </main>
-<template id="terminal-login"><div class="section-icon"><img class="icon" src="/asistencia/assets/icons/iniciar-sesion.png" alt="" aria-hidden="true"></div><h2>Inicia sesión</h2><form id="login-form"><label>Usuario o número de empleado<input name="usuario" autocomplete="username" required maxlength="80"></label><label>Contraseña<span class="password-field"><input name="clave" type="password" autocomplete="current-password" required maxlength="255"><button type="button" data-toggle-password>Mostrar</button></span></label><p class="form-error" role="alert" hidden></p><button class="btn primary wide" type="submit">Ingresar</button><button class="btn ghost wide" type="button" data-terminal="inicio">Volver</button></form></template>
-<script defer src="/asistencia/assets/js/public.js"></script><script defer src="/asistencia/assets/js/checkin.js"></script>
+<template id="terminal-login">
+    <div class="section-icon"><img class="icon" src="/asistencia/assets/icons/iniciar-sesion.png" alt=""></div>
+    <h2>Inicia sesión</h2>
+    <form id="autorizar-terminal" hidden>
+        <p>Un administrador debe habilitar esta terminal para consultar el padrón de Portales.</p>
+        <label>Correo de administración<input name="email" type="email" autocomplete="username" value="admin.asistencia@tuled.com.mx" required></label>
+        <label>Contraseña de administración<input name="password" type="password" autocomplete="current-password" required></label>
+        <p class="form-error" role="alert" hidden></p>
+        <button class="btn primary wide" type="submit">Habilitar búsqueda</button>
+        <button class="btn ghost wide" type="button" data-terminal="inicio">Volver</button>
+    </form>
+    <form id="login-form">
+        <label>Busca tu nombre
+            <input id="buscar-empleado" type="search" autocomplete="off" maxlength="100" placeholder="Escribe al menos dos letras" aria-controls="opciones-empleado">
+        </label>
+        <div id="opciones-empleado" class="employee-options" aria-label="Empleados encontrados" hidden></div>
+        <p id="estado-busqueda" aria-live="polite"></p>
+        <input type="hidden" name="usuario">
+        <label id="campo-pin" hidden>PIN de asistencia
+            <span class="password-field">
+                <input name="clave" type="password" inputmode="numeric" autocomplete="current-password" required maxlength="4" pattern="[0-9]{4}" disabled>
+                <button type="button" data-toggle-password>Mostrar</button>
+            </span>
+        </label>
+        <p class="form-error" role="alert" hidden></p>
+        <button class="btn primary wide" type="submit" disabled>Ingresar</button>
+        <button class="btn ghost wide" type="button" data-terminal="inicio">Volver</button>
+        <button class="btn ghost wide" type="button" data-terminal="bloquear">Bloquear terminal</button>
+    </form>
+</template>
+<script defer src="/asistencia/assets/js/diciembre.js"></script><script defer src="/asistencia/assets/js/public.js"></script><script defer src="/asistencia/assets/js/portales-auth.js"></script><script defer src="/asistencia/assets/js/checkin.js"></script>
 <script defer src="/asistencia/assets/js/checkin-video.js"></script></body></html>
