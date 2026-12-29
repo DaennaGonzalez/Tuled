@@ -13,7 +13,7 @@ const labels={inicio:'Inicio',empleados:'Empleados',asistencias:'Asistencias',in
 const filtered=new Set(['inicio','asistencias','incidencias','correcciones','reportes']);
 const defaultFilter=()=>({periodo:C.settings.periodo,desde:'',hasta:'',empleado:'',departamento:'',buscar:'',pagina:1,orden:'fecha',direccion:'desc',tipo:'asistencia'});
 let state=defaultFilter(),section='inicio',catalogs,revision=0,cleanup=[];
-let liveFilters={desde:'',hasta:'',persona:'',origen:'todos'};
+let liveFilters={desde:'',hasta:'',persona:''};
 let liveExport=[];
 const surface=$('#module');
 const line=name=>lucide(name);
@@ -181,7 +181,6 @@ async function renderLiveAttendance(key,revisionAtStart){
     $('#filters').innerHTML='<form class="filter-bar" id="live-attendance-filter">'
         +field('desde','Desde',values.desde,'date')+field('hasta','Hasta',values.hasta,'date')
         +select('persona','Empleado',[['','Todos los empleados'],...personOptions().slice(1)],values.persona)
-        +select('origen','Datos',[['todos','Reales y simulados'],['reales','Solo reales'],['simulados','Solo simulados']],values.origen)
         +'<button class="btn primary" type="submit">Consultar</button><p class="form-error" hidden></p></form>';
     submit($('#live-attendance-filter'),async filter=>{
         if(filter.desde>filter.hasta||(Date.parse(filter.hasta)-Date.parse(filter.desde))/86400000>92)throw new Error('Elige un rango de hasta 93 días.');
@@ -189,56 +188,39 @@ async function renderLiveAttendance(key,revisionAtStart){
     });
     const data=await portalesAuth.asistencias(values.desde,values.hasta,values.persona);
     if(revisionAtStart!==revision||!portalesAuth.connected)return;
-    const isSample=m=>m.origen==='simulacion';
-    const isSamplePermit=p=>p.motivo==='Simulación de asistencia · diciembre 2026';
-    const include=simulated=>values.origen==='todos'||(values.origen==='simulados'&&simulated)||(values.origen==='reales'&&!simulated);
-    const marks=data.marcajes.filter(m=>include(isSample(m)));
-    const permits=data.permisos.filter(p=>include(isSamplePermit(p)));
-    const sourceLabel=simulated=>simulated?'Simulado':'Real';
-    const dayKey=(employee,date,simulated)=>employee+'~'+date+'~'+simulated;
-    const columns=['Empleado','Día de asistencia','Movimiento','Fecha y hora del marcaje','Justificación','Origen'];
+    const {marcajes:marks,permisos:permits}=data;
+    const dayKey=(employee,date)=>employee+'~'+date;
+    const columns=['Empleado','Día de asistencia','Movimiento','Fecha y hora del marcaje','Justificación'];
     const permitByDay=new Map();
     for(const permit of permits.filter(p=>!p.cancelado)){
         for(let day=permit.desde>values.desde?permit.desde:values.desde;day<=permit.hasta&&day<=values.hasta;day=shiftDay(day,1)){
-            permitByDay.set(dayKey(permit.empleado,day,isSamplePermit(permit)),{...permit,fecha:day});
+            permitByDay.set(dayKey(permit.empleado,day),{...permit,fecha:day});
         }
     }
     const rows=marks.map(mark=>{
-        const permit=permitByDay.get(dayKey(mark.empleado,mark.fecha,isSample(mark)));
-        return [mark.nombre,mark.fecha,types[mark.tipo],localInput(mark.hora).replace('T',' '),states[permit?.tipo]||'—',sourceLabel(isSample(mark))];
+        const permit=permitByDay.get(dayKey(mark.empleado,mark.fecha));
+        return [mark.nombre,mark.fecha,types[mark.tipo],localInput(mark.hora).replace('T',' '),states[permit?.tipo]||'—'];
     });
-    const days=new Set(marks.map(mark=>dayKey(mark.empleado,mark.fecha,isSample(mark))));
+    const groups=new Map();
+    for(const m of marks){
+        const id=dayKey(m.empleado,m.fecha);
+        if(!groups.has(id))groups.set(id,[]);
+        groups.get(id).push(m);
+    }
     for(const [id,permit] of permitByDay){
-        if(!days.has(id))rows.push([permit.nombre,permit.fecha,'—','—',states[permit.tipo],sourceLabel(isSamplePermit(permit))]);
+        if(!groups.has(id))rows.push([permit.nombre,permit.fecha,'—','—',states[permit.tipo]]);
     }
     rows.sort((a,b)=>b[1].localeCompare(a[1])||a[0].localeCompare(b[0],'es'));
     if(key==='permisos'){
         surface.innerHTML=panel('Permisos y vacaciones','Para justificar un día, usa Correcciones.',
-            table(['Empleado','Tipo','Desde','Hasta','Motivo','Estado','Origen'],permits.map(p=>[p.nombre,states[p.tipo],p.desde,p.hasta,p.motivo,p.cancelado?'Cancelado':'Autorizado',sourceLabel(isSamplePermit(p))])));
+            table(['Empleado','Tipo','Desde','Hasta','Motivo','Estado'],permits.map(p=>[p.nombre,states[p.tipo],p.desde,p.hasta,p.motivo,p.cancelado?'Cancelado':'Autorizado'])));
     }else if(key==='incidencias'){
-        const grouped=new Map();
-        for(const m of marks){
-            const id=dayKey(m.empleado,m.fecha,isSample(m));
-            if(m.fecha>=end||permitByDay.has(id))continue;
-            if(!grouped.has(id))grouped.set(id,[]);
-            grouped.get(id).push(m);
-        }
-        const incomplete=[...grouped.values()].filter(list=>!list.some(m=>m.tipo==='entrada')||!list.some(m=>m.tipo==='salida'));
+        const incomplete=[...groups.entries()].filter(([id,list])=>list[0].fecha<end&&!permitByDay.has(id)
+            &&(!list.some(m=>m.tipo==='entrada')||!list.some(m=>m.tipo==='salida')));
         surface.innerHTML=panel('Marcajes incompletos','Días anteriores con entrada o salida pendiente.',
-            table(['Empleado','Día','Marcaje pendiente','Origen'],incomplete.map(list=>[list[0].nombre,list[0].fecha,list.some(m=>m.tipo==='entrada')?'Salida':'Entrada',sourceLabel(isSample(list[0]))])));
+            table(['Empleado','Día','Marcaje pendiente'],incomplete.map(([,list])=>[list[0].nombre,list[0].fecha,list.some(m=>m.tipo==='entrada')?'Salida':'Entrada'])));
     }else if(key==='inicio'){
-        const counts=new Map();
-        for(const m of marks){
-            if(permitByDay.has(dayKey(m.empleado,m.fecha,isSample(m))))continue;
-            const total=counts.get(m.fecha)||{real:0,simulado:0};
-            total[isSample(m)?'simulado':'real']++;
-            counts.set(m.fecha,total);
-        }
-        const dates=[...counts.keys()].sort();
-        const specs=[['Marcajes por día','Periodo seleccionado','bar',dates,[
-            dataset('Reales',dates.map(d=>counts.get(d).real),color.green),
-            dataset('Simulados',dates.map(d=>counts.get(d).simulado),color.amber)
-        ]]];
+        const specs=liveCharts(groups,permitByDay,end);
         surface.innerHTML=graphCards(specs)+panel('Actividad reciente','',table(columns,rows.slice(0,12)));
         drawCharts(specs);
     }else{
@@ -248,6 +230,38 @@ async function renderLiveAttendance(key,revisionAtStart){
         surface.innerHTML=panel(key==='reportes'?'Reporte de asistencia':'Marcajes de asistencia',values.desde+' al '+values.hasta,
             table(columns,rows),controls);
     }
+}
+function liveCharts(groups,permitByDay,today){
+    const byDate=new Map();
+    const totals={completa:0,incompleta:0,abierta:0,justificada:permitByDay.size};
+    const kinds=Object.fromEntries(Object.keys(types).map(type=>[type,0]));
+    for(const [id,marks] of groups){
+        const date=marks[0].fecha;
+        const day=byDate.get(date)||{marks:0,entries:0,exits:0};
+        day.marks+=marks.length;
+        for(const mark of marks)kinds[mark.tipo]++;
+        if(!permitByDay.has(id)){
+            const entry=marks.some(mark=>mark.tipo==='entrada');
+            const exit=marks.some(mark=>mark.tipo==='salida');
+            day.entries+=Number(entry);
+            day.exits+=Number(exit);
+            totals[entry&&exit?'completa':date>=today?'abierta':'incompleta']++;
+        }
+        byDate.set(date,day);
+    }
+    const dates=[...byDate.keys()].sort();
+    const labels=dates.map(day=>day.slice(8)+'/'+day.slice(5,7));
+    const daily=key=>dates.map(day=>byDate.get(day)[key]);
+    return [
+        ['Marcajes por día','Todos los movimientos del periodo','bar',labels,[dataset('Marcajes',daily('marks'),color.green)]],
+        ['Estado de las jornadas','Una jornada por empleado y día','doughnut',
+            ['Completas','Incompletas','En curso','Justificadas'],
+            [dataset('Jornadas',Object.values(totals),[color.green,color.red,color.amber,color.mint])]],
+        ['Entradas y salidas por día','Empleados con marcaje por día','bar',labels,
+            [dataset('Entradas',daily('entries'),color.green),dataset('Salidas',daily('exits'),color.mint)]],
+        ['Movimientos por tipo','Entradas, descansos, regresos y salidas','doughnut',
+            Object.values(types),[dataset('Movimientos',Object.values(kinds),[color.green,color.amber,color.mint,color.dark])]]
+    ];
 }
 function shiftDay(value,days){
     const day=new Date(value+'T12:00:00Z');
