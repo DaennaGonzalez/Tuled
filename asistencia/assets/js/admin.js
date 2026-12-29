@@ -14,7 +14,7 @@ const filtered=new Set(['inicio','asistencias','incidencias','correcciones','rep
 const defaultFilter=()=>({periodo:C.settings.periodo,desde:'',hasta:'',empleado:'',departamento:'',buscar:'',pagina:1,orden:'fecha',direccion:'desc',tipo:'asistencia'});
 let state=defaultFilter(),section='inicio',catalogs,revision=0,cleanup=[];
 let liveFilters={desde:'',hasta:'',persona:''};
-let liveExport=[];
+let liveExport=null;
 const surface=$('#module');
 const line=name=>lucide(name);
 function button(label,cls='ghost',attrs=''){return '<button class="btn '+cls+'" type="button" '+attrs+'>'+label+'</button>';}
@@ -174,7 +174,7 @@ async function render(){
     }catch(e){if(token===revision){surface.innerHTML=empty(e.message);toast(e.message,true);}}
 }
 async function renderLiveAttendance(key,revisionAtStart){
-    liveExport=[];
+    liveExport=null;
     const end=todayDemo();
     const start=shiftDay(end,-30);
     const values={...liveFilters,desde:liveFilters.desde||start,hasta:liveFilters.hasta||end};
@@ -224,7 +224,8 @@ async function renderLiveAttendance(key,revisionAtStart){
         surface.innerHTML=graphCards(specs)+panel('Actividad reciente','',table(columns,rows.slice(0,12)));
         drawCharts(specs);
     }else{
-        liveExport=[columns,...rows];
+        liveExport={columns,rows,desde:values.desde,hasta:values.hasta,
+            empleado:catalogs.empleados.find(person=>person.id===values.persona)?.nombre||'Todos los empleados'};
         const controls=key==='reportes'?button('Descargar Excel','primary','data-action="live-export"')+
             button('Imprimir','ghost','data-action="print"'):'';
         surface.innerHTML=panel(key==='reportes'?'Reporte de asistencia':'Marcajes de asistencia',values.desde+' al '+values.hasta,
@@ -483,6 +484,8 @@ async function launchCorrection(context={}){
                   throw error;
               }
               toast('Corrección guardada en Portales.');
+              form.elements.motivo.value='';
+              form.elements.observaciones.value='';
               await fetchDetail();
               return;
           }
@@ -552,6 +555,13 @@ async function exportReport(format){
     const blob=await api('exportar',{params:{...pickFilters('reportes'),formato:format},label:format==='xlsx'?'Generando Excel…':'Generando reporte…',file:true});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='tuled-'+state.tipo+'.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Reporte descargado.');
 }
+function exportAttendance(){
+    if(!liveExport)throw new Error('Consulta el periodo antes de descargar el reporte.');
+    const {columns,rows,desde,hasta,empleado}=liveExport;
+    const workbook=attendanceWorkbook(XLSX,columns,rows,desde,hasta,empleado);
+    XLSX.writeFile(workbook,'TULED-asistencia-'+desde+'-a-'+hasta+'.xlsx',{compression:true});
+    toast('Reporte de asistencia descargado.');
+}
 function changePassword(){
     editor('Cambiar contraseña','Usa una contraseña de al menos 12 caracteres.',
       field('actual','Contraseña actual','','password','required autocomplete="current-password"')
@@ -575,12 +585,7 @@ surface.addEventListener('click',async e=>{
           case 'audit':seeAudit(id);break;
           case 'history':await seeHistory(id);break;
           case 'export':b.disabled=true;try{await exportReport(raw);}finally{b.disabled=false;}break;
-          case 'live-export':{
-              const workbook=XLSX.utils.book_new();
-              XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet(liveExport),'Asistencias');
-              XLSX.writeFile(workbook,'tuled-asistencias.xlsx');
-              break;
-          }
+          case 'live-export':exportAttendance();break;
           case 'print':window.print();break;
         }
     }catch(e){toast(e.message,true);}
