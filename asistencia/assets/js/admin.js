@@ -13,7 +13,7 @@ const labels={inicio:'Inicio',empleados:'Empleados',asistencias:'Asistencias',in
 const filtered=new Set(['inicio','asistencias','incidencias','correcciones','reportes']);
 const defaultFilter=()=>({periodo:C.settings.periodo,desde:'',hasta:'',empleado:'',departamento:'',buscar:'',pagina:1,orden:'fecha',direccion:'desc',tipo:'asistencia'});
 let state=defaultFilter(),section='inicio',catalogs,revision=0,cleanup=[];
-let liveFilters={desde:'',hasta:'',persona:''};
+let liveFilters={desde:'',hasta:'',persona:'',origen:'todos'};
 let liveExport=[];
 const surface=$('#module');
 const line=name=>lucide(name);
@@ -177,10 +177,11 @@ async function renderLiveAttendance(key,revisionAtStart){
     liveExport=[];
     const end=todayDemo();
     const start=shiftDay(end,-30);
-    const values={desde:liveFilters.desde||start,hasta:liveFilters.hasta||end,persona:liveFilters.persona};
+    const values={...liveFilters,desde:liveFilters.desde||start,hasta:liveFilters.hasta||end};
     $('#filters').innerHTML='<form class="filter-bar" id="live-attendance-filter">'
         +field('desde','Desde',values.desde,'date')+field('hasta','Hasta',values.hasta,'date')
         +select('persona','Empleado',[['','Todos los empleados'],...personOptions().slice(1)],values.persona)
+        +select('origen','Datos',[['todos','Reales y simulados'],['reales','Solo reales'],['simulados','Solo simulados']],values.origen)
         +'<button class="btn primary" type="submit">Consultar</button><p class="form-error" hidden></p></form>';
     submit($('#live-attendance-filter'),async filter=>{
         if(filter.desde>filter.hasta||(Date.parse(filter.hasta)-Date.parse(filter.desde))/86400000>92)throw new Error('Elige un rango de hasta 93 días.');
@@ -188,43 +189,56 @@ async function renderLiveAttendance(key,revisionAtStart){
     });
     const data=await portalesAuth.asistencias(values.desde,values.hasta,values.persona);
     if(revisionAtStart!==revision||!portalesAuth.connected)return;
-    const columns=['Empleado','Día de asistencia','Movimiento','Fecha y hora del marcaje','Justificación'];
+    const isSample=m=>m.origen==='simulacion';
+    const isSamplePermit=p=>p.motivo==='Simulación de asistencia · diciembre 2026';
+    const include=simulated=>values.origen==='todos'||(values.origen==='simulados'&&simulated)||(values.origen==='reales'&&!simulated);
+    const marks=data.marcajes.filter(m=>include(isSample(m)));
+    const permits=data.permisos.filter(p=>include(isSamplePermit(p)));
+    const sourceLabel=simulated=>simulated?'Simulado':'Real';
+    const dayKey=(employee,date,simulated)=>employee+'~'+date+'~'+simulated;
+    const columns=['Empleado','Día de asistencia','Movimiento','Fecha y hora del marcaje','Justificación','Origen'];
     const permitByDay=new Map();
-    for(const permit of data.permisos.filter(p=>!p.cancelado)){
+    for(const permit of permits.filter(p=>!p.cancelado)){
         for(let day=permit.desde>values.desde?permit.desde:values.desde;day<=permit.hasta&&day<=values.hasta;day=shiftDay(day,1)){
-            permitByDay.set(permit.empleado+'~'+day,{...permit,fecha:day});
+            permitByDay.set(dayKey(permit.empleado,day,isSamplePermit(permit)),{...permit,fecha:day});
         }
     }
-    const rows=data.marcajes.map(mark=>{
-        const permit=permitByDay.get(mark.empleado+'~'+mark.fecha);
-        return [mark.nombre,mark.fecha,types[mark.tipo],localInput(mark.hora).replace('T',' '),states[permit?.tipo]||'—'];
+    const rows=marks.map(mark=>{
+        const permit=permitByDay.get(dayKey(mark.empleado,mark.fecha,isSample(mark)));
+        return [mark.nombre,mark.fecha,types[mark.tipo],localInput(mark.hora).replace('T',' '),states[permit?.tipo]||'—',sourceLabel(isSample(mark))];
     });
-    const days=new Set(data.marcajes.map(mark=>mark.empleado+'~'+mark.fecha));
+    const days=new Set(marks.map(mark=>dayKey(mark.empleado,mark.fecha,isSample(mark))));
     for(const [id,permit] of permitByDay){
-        if(!days.has(id))rows.push([permit.nombre,permit.fecha,'—','—',states[permit.tipo]]);
+        if(!days.has(id))rows.push([permit.nombre,permit.fecha,'—','—',states[permit.tipo],sourceLabel(isSamplePermit(permit))]);
     }
     rows.sort((a,b)=>b[1].localeCompare(a[1])||a[0].localeCompare(b[0],'es'));
     if(key==='permisos'){
         surface.innerHTML=panel('Permisos y vacaciones','Para justificar un día, usa Correcciones.',
-            table(['Empleado','Tipo','Desde','Hasta','Motivo','Estado'],data.permisos.map(p=>[p.nombre,states[p.tipo],p.desde,p.hasta,p.motivo,p.cancelado?'Cancelado':'Autorizado'])));
+            table(['Empleado','Tipo','Desde','Hasta','Motivo','Estado','Origen'],permits.map(p=>[p.nombre,states[p.tipo],p.desde,p.hasta,p.motivo,p.cancelado?'Cancelado':'Autorizado',sourceLabel(isSamplePermit(p))])));
     }else if(key==='incidencias'){
         const grouped=new Map();
-        for(const m of data.marcajes){
-            const id=m.empleado+'~'+m.fecha;
+        for(const m of marks){
+            const id=dayKey(m.empleado,m.fecha,isSample(m));
             if(m.fecha>=end||permitByDay.has(id))continue;
             if(!grouped.has(id))grouped.set(id,[]);
             grouped.get(id).push(m);
         }
         const incomplete=[...grouped.values()].filter(list=>!list.some(m=>m.tipo==='entrada')||!list.some(m=>m.tipo==='salida'));
         surface.innerHTML=panel('Marcajes incompletos','Días anteriores con entrada o salida pendiente.',
-            table(['Empleado','Día','Marcaje pendiente'],incomplete.map(list=>[list[0].nombre,list[0].fecha,list.some(m=>m.tipo==='entrada')?'Salida':'Entrada'])));
+            table(['Empleado','Día','Marcaje pendiente','Origen'],incomplete.map(list=>[list[0].nombre,list[0].fecha,list.some(m=>m.tipo==='entrada')?'Salida':'Entrada',sourceLabel(isSample(list[0]))])));
     }else if(key==='inicio'){
         const counts=new Map();
-        for(const m of data.marcajes){
-            if(!permitByDay.has(m.empleado+'~'+m.fecha))counts.set(m.fecha,(counts.get(m.fecha)||0)+1);
+        for(const m of marks){
+            if(permitByDay.has(dayKey(m.empleado,m.fecha,isSample(m))))continue;
+            const total=counts.get(m.fecha)||{real:0,simulado:0};
+            total[isSample(m)?'simulado':'real']++;
+            counts.set(m.fecha,total);
         }
         const dates=[...counts.keys()].sort();
-        const specs=[['Marcajes por día','Periodo seleccionado','bar',dates,[dataset('Marcajes',dates.map(d=>counts.get(d)),color.green)]]];
+        const specs=[['Marcajes por día','Periodo seleccionado','bar',dates,[
+            dataset('Reales',dates.map(d=>counts.get(d).real),color.green),
+            dataset('Simulados',dates.map(d=>counts.get(d).simulado),color.amber)
+        ]]];
         surface.innerHTML=graphCards(specs)+panel('Actividad reciente','',table(columns,rows.slice(0,12)));
         drawCharts(specs);
     }else{
