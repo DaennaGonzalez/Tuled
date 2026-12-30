@@ -47,6 +47,7 @@ function showMenu(open){
 }
 function showLogin(){
     revision++;cleanup.forEach(x=>x.destroy());cleanup=[];catalogs=null;
+    liveExport=null;livePermits=[];liveFilters={desde:'',hasta:'',persona:''};
     C.user=null;$('#admin-login').hidden=false;$('#admin-shell').hidden=true;surface.innerHTML='';
 }
 function sessionExpired(){if($('#dialog').open)$('#dialog').close();showLogin();toast('La sesión expiró. Vuelve a ingresar.',true);}
@@ -99,7 +100,7 @@ submit(form,async data=>{
         catalogs={empleados:rows,departamentos:[],turnos:[]};
         $('#admin-login').hidden=true;$('#admin-shell').hidden=false;
         $('#profile-name').textContent=C.user.nombre;$('#avatar').textContent='AT';
-        section=Object.hasOwn(modules,location.hash.slice(1))?location.hash.slice(1):'empleados';
+        section=Object.hasOwn(modules,location.hash.slice(1))?location.hash.slice(1):'inicio';
         await render();
         return;
     }
@@ -107,7 +108,7 @@ submit(form,async data=>{
     C.user=response.user;C.csrf=response.csrf;form.elements.clave.value='';
     history.replaceState(null,'',location.pathname+location.search+'#inicio');state=defaultFilter();await adminStart();
 });
-$('#profile-button').onclick=()=>{if(!portalesAuth.connected)changePassword();};$('#logout').innerHTML=line('log-out')+'Cerrar sesión';
+$('#profile-button').onclick=changePassword;$('#logout').innerHTML=line('log-out')+'Cerrar sesión';
 $('#logout').onclick=async()=>{
     if(portalesAuth.connected){
         const closing=portalesAuth.signOut();
@@ -172,7 +173,13 @@ async function render(){
         }
         if(token!==revision||!C.user)return;
         views[key](data);
-    }catch(e){if(token===revision){surface.innerHTML=empty(e.message);toast(e.message,true);}}
+    }catch(e){
+        if(token===revision){
+            surface.innerHTML=panel('No se pudo cargar el módulo','',empty(e.message),
+                button('Volver a consultar','ghost','data-action="retry"'));
+            toast(e.message,true);
+        }
+    }
 }
 async function renderLiveAttendance(key,revisionAtStart){
     liveExport=null;
@@ -192,6 +199,7 @@ async function renderLiveAttendance(key,revisionAtStart){
     const {marcajes:marks,permisos:permits}=data;
     const dayKey=(employee,date)=>employee+'~'+date;
     const columns=['Empleado','Día de asistencia','Movimiento','Fecha y hora del marcaje','Justificación'];
+    const correctionAction=(persona,fecha)=>action('Corregir jornada','live-correction',persona+'~'+fecha);
     const permitByDay=new Map();
     for(const permit of permits.filter(p=>!p.cancelado)){
         for(let day=permit.desde>values.desde?permit.desde:values.desde;day<=permit.hasta&&day<=values.hasta;day=shiftDay(day,1)){
@@ -200,7 +208,8 @@ async function renderLiveAttendance(key,revisionAtStart){
     }
     const rows=marks.map(mark=>{
         const permit=permitByDay.get(dayKey(mark.empleado,mark.fecha));
-        return [mark.nombre,mark.fecha,types[mark.tipo],localInput(mark.hora).replace('T',' '),states[permit?.tipo]||'—'];
+        return {cells:[mark.nombre,mark.fecha,types[mark.tipo],localInput(mark.hora).replace('T',' '),states[permit?.tipo]||'—'],
+            persona:mark.empleado,fecha:mark.fecha};
     });
     const groups=new Map();
     for(const m of marks){
@@ -209,9 +218,10 @@ async function renderLiveAttendance(key,revisionAtStart){
         groups.get(id).push(m);
     }
     for(const [id,permit] of permitByDay){
-        if(!groups.has(id))rows.push([permit.nombre,permit.fecha,'—','—',states[permit.tipo]]);
+        if(!groups.has(id))rows.push({cells:[permit.nombre,permit.fecha,'—','—',states[permit.tipo]],
+            persona:permit.empleado,fecha:permit.fecha});
     }
-    rows.sort((a,b)=>b[1].localeCompare(a[1])||a[0].localeCompare(b[0],'es'));
+    rows.sort((a,b)=>b.fecha.localeCompare(a.fecha)||a.cells[0].localeCompare(b.cells[0],'es'));
     if(key==='permisos'){
         livePermits=permits;
         surface.innerHTML=panel('Permisos y vacaciones','Consulta o registra una ausencia para uno o varios días.',
@@ -223,18 +233,24 @@ async function renderLiveAttendance(key,revisionAtStart){
         const incomplete=[...groups.entries()].filter(([id,list])=>list[0].fecha<end&&!permitByDay.has(id)
             &&(!list.some(m=>m.tipo==='entrada')||!list.some(m=>m.tipo==='salida')));
         surface.innerHTML=panel('Marcajes incompletos','Días anteriores con entrada o salida pendiente.',
-            table(['Empleado','Día','Marcaje pendiente'],incomplete.map(([,list])=>[list[0].nombre,list[0].fecha,list.some(m=>m.tipo==='entrada')?'Salida':'Entrada'])));
+            table(['Empleado','Día','Marcaje pendiente','Acción'],incomplete.map(([,list])=>[list[0].nombre,list[0].fecha,
+                list.some(m=>m.tipo==='entrada')?'Salida':'Entrada',correctionAction(list[0].empleado,list[0].fecha)]),{raw:[3]}));
     }else if(key==='inicio'){
         const specs=liveCharts(groups,permitByDay,end);
-        surface.innerHTML=graphCards(specs)+panel('Actividad reciente','',table(columns,rows.slice(0,12)));
+        surface.innerHTML=graphCards(specs)+panel('Actividad reciente','',table(columns,rows.slice(0,12).map(row=>row.cells)));
         drawCharts(specs);
     }else{
-        liveExport={columns,rows,desde:values.desde,hasta:values.hasta,
-            empleado:catalogs.empleados.find(person=>person.id===values.persona)?.nombre||'Todos los empleados'};
-        const controls=key==='reportes'?button('Descargar Excel','primary','data-action="live-export"')+
-            button('Imprimir','ghost','data-action="print"'):'';
-        surface.innerHTML=panel(key==='reportes'?'Reporte de asistencia':'Marcajes de asistencia',values.desde+' al '+values.hasta,
-            table(columns,rows),controls);
+        const period=values.desde+' al '+values.hasta;
+        if(key==='reportes'){
+            const reportRows=rows.map(row=>row.cells);
+            liveExport={columns,rows:reportRows,desde:values.desde,hasta:values.hasta,
+                empleado:catalogs.empleados.find(person=>person.id===values.persona)?.nombre||'Todos los empleados'};
+            const controls=button('Descargar Excel','primary','data-action="live-export"')+button('Imprimir','ghost','data-action="print"');
+            surface.innerHTML=panel('Reporte de asistencia',period,table(columns,reportRows),controls);
+        }else{
+            surface.innerHTML=panel('Marcajes de asistencia',period,table([...columns,'Acción'],
+                rows.map(row=>[...row.cells,correctionAction(row.persona,row.fecha)]),{raw:[5]}));
+        }
     }
 }
 function liveCharts(groups,permitByDay,today){
@@ -523,6 +539,7 @@ async function launchCorrection(context={}){
               form.elements.motivo.value='';
               form.elements.observaciones.value='';
               await fetchDetail();
+              if(section!=='correcciones')await render();
               return;
           }
           if(context.incidencia)data.incidencia=context.incidencia;
@@ -602,13 +619,22 @@ function changePassword(){
     editor('Cambiar contraseña','Usa una contraseña de al menos 12 caracteres.',
       field('actual','Contraseña actual','','password','required autocomplete="current-password"')
       +field('nueva','Nueva contraseña','','password','required minlength="12" maxlength="72" autocomplete="new-password"'),
-      (data,form,d)=>saveEditor('cambiar-clave',data,d,{message:'Contraseña actualizada.'}));
+      async(data,form,d)=>{
+          if(!portalesAuth.connected){
+              await saveEditor('cambiar-clave',data,d,{message:'Contraseña actualizada.'});
+              return;
+          }
+          await portalesAuth.changePassword(data.actual,data.nueva);
+          d.close();
+          toast('Contraseña actualizada.');
+      });
 }
 surface.addEventListener('click',async e=>{
     const b=e.target.closest('[data-action]');if(!b||b.disabled)return;
     const raw=b.dataset.id,id=Number(raw);let issued;
     try{
         switch(b.dataset.action){
+          case 'retry':await render();break;
           case 'route':route(raw);break;
           case 'page':state.pagina=id;await render();break;
           case 'detail':await seeDetail(raw);break;
@@ -619,6 +645,11 @@ surface.addEventListener('click',async e=>{
           case 'cancel-live-permit':cancelLivePermit(id);break;
           case 'issue':editIssue(raw);break;
           case 'correction':await launchCorrection();break;
+          case 'live-correction':{
+              const [empleado,fecha]=raw.split('~');
+              await launchCorrection({empleado,fecha});
+              break;
+          }
           case 'issueCorrection':issued=issuesCache.find(x=>x.id===raw);if(issued)await launchCorrection({empleado:issued.empleado,fecha:issued.fecha,incidencia:raw});break;
           case 'audit':seeAudit(id);break;
           case 'history':await seeHistory(id);break;

@@ -4,14 +4,15 @@ const portalesAuth = (() => {
     const base = 'https://qvwcextojzsfnjulouph.supabase.co';
     const key = 'sb_publishable_ue9lN9b2KSmdJ9MWPRzCKA_KtaGEHyR';
     let token;
-    async function post(path, body, bearer) {
+    let email;
+    async function post(path, body, bearer, method='POST') {
         const feedback = typeof LoadingOverlay !== 'undefined' ? LoadingOverlay : null;
         const saving = path.split('/').at(-1);
         const saveLabels={tuled_corregir_jornada:'Guardando corrección…',tuled_registrar_permiso:'Guardando permiso…',tuled_cancelar_permiso:'Cancelando permiso…'};
         feedback?.start(saveLabels[saving]||(path.includes('/auth/')?'Conectando con Portales…':'Consultando Portales…'));
         try {
         const response = await fetch(base + path, {
-            method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(45000),
+            method, cache: 'no-store', signal: AbortSignal.timeout(45000),
             headers: { apikey: key, 'Content-Type': 'application/json',
                 ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}) },
             body: JSON.stringify(body),
@@ -38,11 +39,12 @@ const portalesAuth = (() => {
     }
     return {
         get connected() { return Boolean(token); },
-        async signIn(email, password) {
-            const session = await post('/auth/v1/token?grant_type=password', { email, password });
+        async signIn(address, password) {
+            const session = await post('/auth/v1/token?grant_type=password', { email:address, password });
             try {
                 const directory = await post('/rest/v1/rpc/tuled_directorio', {}, session.access_token);
                 token = session.access_token;
+                email = address;
                 return directory;
             } catch (error) {
                 void post('/auth/v1/logout?scope=local', {}, session.access_token).catch(() => {});
@@ -64,6 +66,15 @@ const portalesAuth = (() => {
         cancelarPermiso(permiso) {
             return post('/rest/v1/rpc/tuled_cancelar_permiso', {permiso}, token);
         },
+        async changePassword(current, password) {
+            if(!token||!email)throw new Error('Vuelve a iniciar sesión.');
+            const fresh = await post('/auth/v1/token?grant_type=password',{email,password:current});
+            try {
+                await post('/auth/v1/user',{password,current_password:current},fresh.access_token,'PUT');
+            } finally {
+                await post('/auth/v1/logout?scope=local',{},fresh.access_token).catch(()=>{});
+            }
+        },
         corregir(data) {
             return post('/rest/v1/rpc/tuled_corregir_jornada', {
                 persona: data.empleado, jornada: data.fecha,
@@ -77,6 +88,7 @@ const portalesAuth = (() => {
         async signOut() {
             const current = token;
             token = null;
+            email = null;
             if (current) await post('/auth/v1/logout?scope=local', {}, current);
         },
     };
